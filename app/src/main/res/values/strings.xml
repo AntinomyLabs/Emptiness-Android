@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name" translatable="false">Emptiness</string>
+    <string name="message">Message, or / for commands</string>
+    <string name="send">Send</string>
+    <string name="menu">Menu</string>
+    <string name="ended">It has ended. Send to start again</string>
+    <string name="installing">Setting up Debian. This happens once and takes less than a minute.</string>
+    <string name="not_installed">Debian could not be set up.\n\n%s\n\nTap to try again.</string>
+    <string name="paste">Paste</string>
+    <string name="phone_files">Files on this phone</string>
+    <string name="to_end">Back to the end</string>
+    <string name="look">Appearance</string>
+    <string name="look_phone">Auto</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
+    <string name="reset">Reset Debian</string>
+    <string name="cancel">Cancel</string>
+    <string name="channel_session">While it is open</string>
+    <string name="channel_answers">Answers</string>
+    <string name="open">Emptiness is open</string>
+    <string name="answered">Emptiness is done, or has a question</string>
+    <string name="end">End</string>
+    <string name="end_all">End all</string>
+    <string name="reset_text">Everything the agent installed is removed, and what runs is ended. Your projects, the conversations and your sign-in stay.</string>
+    <string name="conversations">Projects and conversations</string>
+    <string name="new_conversation">New conversation</string>
+    <string name="new_project">New project</string>
+    <string name="project_name">Name of the folder</string>
+    <string name="create">Create</string>
+    <string name="shell">Command line</string>
+    <string name="command">Command</string>
+    <string name="delete">Delete</string>
+    <string name="delete_title">Delete this conversation?</string>
+    <string name="delete_text">It cannot be brought back. The files of the project stay.</string>
+    <string name="add_picture">Add pictures</string>
+    <string name="sent_pictures">Pictures, which `see` shows you: %s</string>
+    <string name="may_paste">Commands may read the clipboard</string>
+    <string name="tap_to_open">Tap to open %s</string>
+    <string name="copy_answer">Copy the last answer</string>
+    <string name="copy_all">Copy everything</string>
+    <!-- These three replace those of the terminal, which knows only English. -->
+    <string name="copy_text">Copy</string>
+    <string name="paste_text">Paste</string>
+    <string name="text_selection_more">More…</string>
+</resources>

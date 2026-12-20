@@ -1,0 +1,104 @@
+# Emptiness for Android
+
+An app that runs [Emptiness](https://github.com/AntinomyLabs/Emptiness), a small coding agent, on a phone, with Android 11 or newer and a 64-bit ARM processor. No root is needed. It brings Debian with git, Python and SSH, and the agent installs whatever else it needs.
+
+> [!NOTE]
+> The app is new. It was tested in an emulator with Android 15 and on one phone, a OnePlus with Android 16.
+
+## Build and install
+
+With Docker, Java 17 and the Android SDK (`ANDROID_HOME`):
+
+```shell
+./build.sh
+adb install -r emptiness.apk
+```
+
+Every build takes the newest Emptiness from GitHub, unless you name another one by where it is and by its branch: `./build.sh ../Emptiness its-branch`. The version of the app ends with its commit.
+
+The app reads what Emptiness shows on the screen. When something it relies on has changed, the build stops and says what it is and which file of the app has to follow.
+
+Start it, send `/login` and choose a provider. Use a key of its own for the phone, with a limit: there is no sandbox inside the app, so commands can read it.
+
+## Projects and conversations
+
+A project is a folder. The conversations in it share its files, and each is a process of its own, so several can work at once. A conversation sees no other project. The command line sees all of them, in `/root/work`, so use that to copy something from one to another. Tap `☰` for the list:
+
+| | |
+|---|---|
+| `＋` | Begin a conversation in this project |
+| `>_` | Open a command line in its folder |
+| Tap | Go to a conversation, or on with an earlier one |
+| Long press | End it, or delete it when it is not open |
+
+A dot marks what is open. When something is done that you are not looking at, a notification says so.
+
+## Writing
+
+Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. Begin with `/` for the commands: those that fit are listed while you write, and the arrow keys above the field choose one. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
+
+The picture button adds photos. They are copied into `images` in the project, no larger than a model can use, and the model looks at them with a command, `see`. DeepSeek needs `deepseek-flash` for that.
+
+A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
+
+New output is followed only at the end. Scroll up, and what you read stays where it is until you scroll back, tap `↓` or send something.
+
+The app is light or dark as the phone is. "Appearance" in the menu keeps it at one of the two.
+
+## What the phone can do for it
+
+The model, and you in the command line, can have the phone do a few things:
+
+| | |
+|---|---|
+| `phone vibrate [MILLISECONDS]` | Vibrate |
+| `phone notify TEXT` | Show a notification |
+| `phone copy TEXT` | Put text on the clipboard |
+| `phone paste` | Read the clipboard, once you have allowed it in the menu |
+| `phone open FILE` or `ADDRESS` | Open a file of the project, or a web page, in another app. While you look at something else, a notification asks first |
+
+## Servers
+
+The agent can work on a server over SSH, but it cannot type a password. Open a command line with `>_` and give the server a key, once:
+
+```shell
+ssh-keygen -t ed25519
+ssh-copy-id USER@SERVER
+```
+
+From then on both of you get in. The agent can do there whatever that user can, so give it a user with no more rights than it needs.
+
+## What commands can do
+
+There is no sandbox as on macOS. Android keeps commands inside the app, but within it they can do nearly everything: read the sign-in, the SSH keys and what was said in other conversations, and use the network. The folders of other projects are hidden from them. That prevents mistakes, but it would not stop a program that is made to get around it. Linux has means for such limits, Landlock and user namespaces, but the kernel of Android 15 is built without them.
+
+- They reach the app's own folder and the network, and nothing of other apps. "Files on this phone" in the menu opens the phone's shared files to them, as `/sdcard`.
+- `apt-get`, `pip` and the like work as on a computer. Docker, system services and programs for x86 do not.
+- "Reset Debian" in the menu removes everything that was installed. Projects, conversations, the sign-in and SSH keys stay. An update of the app brings a newer Debian only after a reset.
+- Uninstalling the app deletes all of it.
+- `/root/environment` can hold [variables](https://github.com/AntinomyLabs/Emptiness#usage) for Emptiness, such as `DEEPSEEK_BASE_URL`, one `NAME=value` a line. They count from the next conversation you open.
+
+## How it works
+
+Android lets an app run only the programs it was installed with. [proot](https://github.com/termux/proot) is one of them, and starts the others: it shows them the folder of Debian as `/`. Opening files and starting programs take longer that way; computing, reading and writing do not.
+
+| | |
+|---|---|
+| [`agent.sh`](agent.sh) | Gets and builds Emptiness |
+| [`check.sh`](check.sh) | What the app relies on in it |
+| [`parts.sh`](parts.sh) | Prepares Debian and proot |
+| [`Debian.kt`](app/src/main/java/com/antinomylabs/emptiness/Debian.kt) | Unpacks Debian, and starts programs in it |
+| [`Projects.kt`](app/src/main/java/com/antinomylabs/emptiness/Projects.kt) | The projects and conversations on disk |
+| [`Open.kt`](app/src/main/java/com/antinomylabs/emptiness/Open.kt) | A terminal that is open |
+| [`InputLine.kt`](app/src/main/java/com/antinomylabs/emptiness/InputLine.kt) | Makes the phone's field and the input line of Emptiness one |
+| [`ScrollArea.kt`](app/src/main/java/com/antinomylabs/emptiness/ScrollArea.kt) | Scrolling: by pixels, with the phone's own gliding |
+| [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |
+| [`Popup.kt`](app/src/main/java/com/antinomylabs/emptiness/Popup.kt) | The menus |
+| [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
+| [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
+| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Pictures.kt`](app/src/main/java/com/antinomylabs/emptiness/Pictures.kt) are parts of it |
+| [`assets`](app/src/main/assets) | What the model is told about the phone, and the commands `see` and `phone` |
+
+The app is signed with the debug key of the computer that built it. To give it to others, sign it with a key you keep: Android installs an update only if the key is the same.
+
+The app contains proot (GPL-2.0), the terminal of Termux (Apache-2.0), letters and symbols of the font Sarasa Fixed SC (OFL-1.1) and packages of Debian, each under its own license. Chinese characters come from the phone's own font. They are exactly two letters of Sarasa wide, so the terminal does not have to stretch them.

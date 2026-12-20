@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- A circle drawn off its centre, as on the first screen: thin at the top left, heavy at the right. -->
+    <path android:fillColor="#EBECEC" android:fillType="evenOdd"
+        android:pathData="M54,31A23,23 0,1 1,53.99 31ZM50,34.5A17,17 0,1 0,50.01 34.5Z" />
+</vector>

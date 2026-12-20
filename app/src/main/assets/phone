@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""phone vibrate [MILLISECONDS]   at most 5000
+phone notify TEXT              show a notification
+phone copy [TEXT]              put text on the clipboard, or what comes through a pipe
+phone paste                    print the clipboard, if the person has allowed it in the menu of the app
+phone open FILE or ADDRESS     open a file of the project, or a web page, in another app"""
+
+import json
+import os
+import socket
+import sys
+import time
+
+LONGEST = 100_000  # more than that is for a file
+
+what, text = (sys.argv[1:2] or [""])[0], " ".join(sys.argv[2:])
+if what not in ("vibrate", "notify", "copy", "paste", "open") or not text and what in ("notify", "open"):
+    sys.exit(__doc__)
+if what == "vibrate":
+    text = text or "400"
+    if not text.isdecimal():
+        sys.exit(__doc__)
+if what == "copy" and not text:
+    text = sys.stdin.read()
+if what == "open" and not text.startswith(("http://", "https://")):
+    if not os.path.isfile(text):
+        sys.exit(f"phone: {text}: there is no such file")
+    text = os.path.realpath(text)
+if len(text) > LONGEST:
+    sys.exit(f"phone: that is more than {LONGEST} characters")
+
+try:
+    with socket.socket(socket.AF_UNIX) as app:
+        app.settimeout(10)
+        app.connect("\0" + os.environ["EMPTINESS_PHONE"])
+        app.sendall(json.dumps({"do": what, "text": text}).encode())
+        app.shutdown(socket.SHUT_WR)
+        answer = json.loads(b"".join(iter(lambda: app.recv(65536), b"")))
+except (KeyError, OSError, ValueError) as error:
+    sys.exit(f"phone: the app does not answer: {error!r}")
+if "error" in answer:
+    sys.exit(f"phone: {answer['error']}")
+if "text" in answer:
+    print(answer["text"])
+if what == "vibrate":
+    time.sleep(min(int(text), 5000) / 1000 + 0.2)  # or the next one would take its place

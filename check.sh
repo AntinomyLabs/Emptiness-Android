@@ -1,0 +1,45 @@
+#!/bin/sh
+# The app reads what Emptiness shows, and what it keeps on disk. This looks in the source of an Emptiness for all that the
+# app relies on, and says which file of the app has to change when something is different there.
+set -eu
+
+# Without the tests, which may go on saying what is no longer so.
+code=$(find "$1/crates" -path '*/src/*' -name '*.rs' ! -name tests.rs \
+    -exec awk 'FNR == 1 { test = 0 } /^mod tests \{/ { test = 1 } !test' {} +)
+fails=0
+
+# A file of the app, and a text that has to be in the source.
+relies() {
+    printf '%s\n' "$code" | grep -F -- "$2" > /dev/null && return
+    echo "$1 relies on this, which Emptiness no longer has: $2" >&2
+    fails=1
+}
+
+relies InputLine.kt 'PROMPT: &str = "› "'
+relies InputLine.kt '"Describe a task '
+relies InputLine.kt '"Add a message '
+relies Open.kt '(ESC) STOP'
+relies Open.kt '.state/lock'
+relies Open.kt 'EnableFocusChange' # it wants to know whether somebody looks
+relies Open.kt '?25l' # no cursor while it draws
+relies Projects.kt 'join("sessions")'
+relies Projects.kt 'join("trace")'
+relies Projects.kt '"transcript.json"'
+relies Projects.kt '.state/meta.json'
+relies Debian.kt '"EMPTINESS_THEME"'
+relies Debian.kt 'files.git'
+relies Look.kt '"COLORTERM"'
+
+# The dark theme: greys, and the numbers of the other colours.
+relies Look.kt 'paper: (0x08, 0x09, 0x0a)'
+relies Look.kt 'ink: (0xeb, 0xec, 0xec)'
+relies Look.kt 'mute: (0x8f, 0x92, 0x94)'
+relies Look.kt 'dim: (0x55, 0x58, 0x5a)'
+relies Look.kt 'rule: (0x2e, 0x2f, 0x31)'
+relies Look.kt 'block: 32'
+for color in 'keyword: 110' 'literal: 180' 'added: 114' 'removed: 174' 'added_ground: 22' 'removed_ground: 52' \
+    'caution: 221' 'danger: 203'; do
+    printf '%s\n' "$code" | grep -E " ${color%: *}: \(\(.*\), ${color#*: }\)" > /dev/null || relies Look.kt "$color"
+done
+
+exit $fails

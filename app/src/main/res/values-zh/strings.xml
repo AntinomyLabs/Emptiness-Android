@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="message">输入消息，/ 选命令</string>
+    <string name="send">发送</string>
+    <string name="menu">菜单</string>
+    <string name="ended">已结束，点发送重新开始</string>
+    <string name="installing">正在准备 Debian。只需要一次，不到一分钟。</string>
+    <string name="not_installed">Debian 没有准备好。\n\n%s\n\n点这里重试。</string>
+    <string name="paste">粘贴</string>
+    <string name="phone_files">访问手机文件</string>
+    <string name="to_end">回到底部</string>
+    <string name="look">外观</string>
+    <string name="look_phone">跟随手机</string>
+    <string name="look_light">浅色</string>
+    <string name="look_dark">深色</string>
+    <string name="reset">重置 Debian</string>
+    <string name="cancel">取消</string>
+    <string name="channel_session">运行状态</string>
+    <string name="channel_answers">回复</string>
+    <string name="open">Emptiness 正在运行</string>
+    <string name="answered">Emptiness 做完了，或者有问题要问你</string>
+    <string name="end">结束</string>
+    <string name="end_all">全部结束</string>
+    <string name="reset_text">会删除代理装过的所有工具，并结束正在运行的任务。项目、会话和登录信息会保留。</string>
+    <string name="conversations">项目和会话</string>
+    <string name="new_conversation">新会话</string>
+    <string name="new_project">新项目</string>
+    <string name="project_name">文件夹名称</string>
+    <string name="create">创建</string>
+    <string name="shell">命令行</string>
+    <string name="command">输入命令</string>
+    <string name="delete">删除</string>
+    <string name="delete_title">删除这个会话？</string>
+    <string name="delete_text">删除后无法恢复。项目里的文件会保留。</string>
+    <string name="add_picture">添加图片</string>
+    <string name="sent_pictures">图片（用 `see` 查看）：%s</string>
+    <string name="may_paste">允许命令读取剪贴板</string>
+    <string name="tap_to_open">点这里打开 %s</string>
+    <string name="copy_answer">复制上一条回答</string>
+    <string name="copy_all">复制全部内容</string>
+    <string name="copy_text">复制</string>
+    <string name="paste_text">粘贴</string>
+    <string name="text_selection_more">更多…</string>
+</resources>

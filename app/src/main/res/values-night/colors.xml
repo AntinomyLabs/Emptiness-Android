@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Those of the theme in crates/tui/src/theme.rs. -->
+<resources>
+    <color name="paper">#08090A</color>
+    <color name="ink">#EBECEC</color>
+    <color name="mute">#8F9294</color>
+    <color name="dim">#55585A</color>
+    <color name="rule">#2E2F31</color>
+    <color name="block">#242526</color>
+    <color name="keyword">#9CB4E4</color>
+    <color name="literal">#D4B682</color>
+    <color name="added">#7EC98F</color>
+    <color name="removed">#E67F7F</color>
+    <color name="added_ground">#102819</color>
+    <color name="removed_ground">#33171A</color>
+    <color name="caution">#F0C04C</color>
+    <color name="danger">#FF5C5C</color>
+    <color name="side">#111213</color>
+    <color name="chosen">#242527</color>
+    <bool name="light">false</bool>
+</resources>

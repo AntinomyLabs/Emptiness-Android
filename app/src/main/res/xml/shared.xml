@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What `phone open` can show in other apps. Not the rest of the home directory: it holds the sign-in and keys. -->
+<paths>
+    <files-path name="projects" path="home/work/" />
+    <files-path name="temporary" path="debian/tmp/" />
+    <external-path name="phone" path="." />
+</paths>
