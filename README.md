@@ -1,26 +1,32 @@
-# Emptiness for Android
+<p align="center"><strong>Emptiness for Android</strong> is a small coding agent that runs on your phone.</p>
 
-An app that runs [Emptiness](https://github.com/AntinomyLabs/Emptiness), a small coding agent, on a phone, with Android 11 or newer and a 64-bit ARM processor. No root is needed. It brings Debian with git, Python and SSH, and the agent installs whatever else it needs.
+<p align="center">
+  <img src=".github/screens.png" alt="The first screen, the agent writing a script, and the command line" width="100%" />
+</p>
+
+The app runs [Emptiness](https://github.com/AntinomyLabs/Emptiness), the coding agent for the terminal, and brings its own Debian with git, Python and SSH. The agent works there as it does on a computer: it writes code, runs it, and installs whatever else it needs. You do not have to root the phone.
+
+Works with Claude and DeepSeek models.
 
 > [!NOTE]
-> The app is new. It was tested in an emulator with Android 15 and on one phone, a OnePlus with Android 16.
+> There is no sandbox as on macOS. Commands stay inside the app, but there they can do nearly everything, and read the key you sign in with. Use a key of its own for the phone, with a limit. More under [What commands can do](#what-commands-can-do).
 
-## Build and install
+## Quickstart
 
-With Docker, Java 17 and the Android SDK (`ANDROID_HOME`):
+You need a phone with Android 11 or newer and a 64-bit ARM processor, and a computer with Docker, Java 17 and the Android SDK (`ANDROID_HOME`) to build the app:
 
 ```shell
+git clone https://github.com/AntinomyLabs/Emptiness-Android
+cd Emptiness-Android
 ./build.sh
 adb install -r emptiness.apk
 ```
 
-Every build takes the newest Emptiness from GitHub, unless you name another one by where it is and by its branch: `./build.sh ../Emptiness its-branch`. The version of the app ends with its commit.
+Open the app, send `/login` and choose a provider.
 
-The app reads what Emptiness shows on the screen. When something it relies on has changed, the build stops and says what it is and which file of the app has to follow.
+## Usage
 
-Start it, send `/login` and choose a provider. Use a key of its own for the phone, with a limit: there is no sandbox inside the app, so commands can read it.
-
-## Projects and conversations
+### Projects and conversations
 
 A project is a folder. The conversations in it share its files, and each is a process of its own, so several can work at once. A conversation sees no other project. The command line sees all of them, in `/root/work`, so use that to copy something from one to another. Tap `☰` for the list:
 
@@ -33,7 +39,7 @@ A project is a folder. The conversations in it share its files, and each is a pr
 
 A dot marks what is open. When something is done that you are not looking at, a notification says so.
 
-## Writing
+### Writing
 
 Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. Begin with `/` for the commands: those that fit are listed while you write, and the arrow keys above the field choose one. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
 
@@ -45,7 +51,7 @@ New output is followed only at the end. Scroll up, and what you read stays where
 
 The app is light or dark as the phone is. "Appearance" in the menu keeps it at one of the two.
 
-## What the phone can do for it
+### The phone
 
 The model, and you in the command line, can have the phone do a few things:
 
@@ -57,7 +63,7 @@ The model, and you in the command line, can have the phone do a few things:
 | `phone paste` | Read the clipboard, once you have allowed it in the menu |
 | `phone open FILE` or `ADDRESS` | Open a file of the project, or a web page, in another app. While you look at something else, a notification asks first |
 
-## Servers
+### Servers
 
 The agent can work on a server over SSH, but it cannot type a password. Open a command line with `>_` and give the server a key, once:
 
@@ -78,7 +84,7 @@ There is no sandbox as on macOS. Android keeps commands inside the app, but with
 - Uninstalling the app deletes all of it.
 - `/root/environment` can hold [variables](https://github.com/AntinomyLabs/Emptiness#usage) for Emptiness, such as `DEEPSEEK_BASE_URL`, one `NAME=value` a line. They count from the next conversation you open.
 
-## How it works
+## Development
 
 Android lets an app run only the programs it was installed with. [proot](https://github.com/termux/proot) is one of them, and starts the others: it shows them the folder of Debian as `/`. Opening files and starting programs take longer that way; computing, reading and writing do not.
 
@@ -99,6 +105,16 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Pictures.kt`](app/src/main/java/com/antinomylabs/emptiness/Pictures.kt) are parts of it |
 | [`assets`](app/src/main/assets) | What the model is told about the phone, and the commands `see` and `phone` |
 
+Every build takes the newest Emptiness from GitHub, and the version of the app ends with its commit. To build another one, name where it is and its branch:
+
+```shell
+./build.sh ../Emptiness its-branch
+```
+
+The app reads what Emptiness shows on the screen. When something it relies on has changed there, the build stops and says what it is, and which file of the app has to follow.
+
 The app is signed with the debug key of the computer that built it. To give it to others, sign it with a key you keep: Android installs an update only if the key is the same.
 
-The app contains proot (GPL-2.0), the terminal of Termux (Apache-2.0), letters and symbols of the font Sarasa Fixed SC (OFL-1.1) and packages of Debian, each under its own license. Chinese characters come from the phone's own font. They are exactly two letters of Sarasa wide, so the terminal does not have to stretch them.
+## License
+
+[MIT](LICENSE). The app also contains proot (GPL-2.0), the terminal of Termux (Apache-2.0), letters and symbols of the font Sarasa Fixed SC (OFL-1.1) and packages of Debian, each under its own license.
