@@ -66,11 +66,9 @@ class Debian(private val context: Context) {
         val temporary = File(files, "tmp").apply { mkdirs() }
         val libraries = File(files, "lib").apply { mkdirs() }
         link("$programs/libtalloc.so", File(libraries, "libtalloc.so.2")) // the name proot looks for
-        for (name in listOf("see", "phone")) {
-            val own = File(system, "usr/local/bin/$name")
-            context.assets.open(name).use { from -> own.outputStream().use(from::copyTo) }
-            own.setExecutable(true)
-        }
+        val own = File(system, "usr/local/bin/phone")
+        context.assets.open("phone").use { from -> own.outputStream().use(from::copyTo) }
+        own.setExecutable(true)
         // Here Emptiness keeps files for /undo, with no settings but those in the store itself.
         val store = File(home, ".emptiness/files.git/config")
         if (!store.exists()) {

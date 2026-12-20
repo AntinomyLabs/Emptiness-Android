@@ -43,7 +43,7 @@ A dot marks what is open. When something is done that you are not looking at, a 
 
 Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. Begin with `/` for the commands: those that fit are listed while you write, and the arrow keys above the field choose one. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
 
-The picture button adds photos. They are copied into `images` in the project, no larger than a model can use, and the model looks at them with a command, `see`. DeepSeek needs `deepseek-flash` for that.
+The picture button adds photos. They are copied into `images` in the project, no larger than a model can use, and go with your next message. With DeepSeek, `deepseek-flash` can see them and `deepseek-v4-pro` cannot.
 
 A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
 
@@ -103,7 +103,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
 | [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Pictures.kt`](app/src/main/java/com/antinomylabs/emptiness/Pictures.kt) are parts of it |
-| [`assets`](app/src/main/assets) | What the model is told about the phone, and the commands `see` and `phone` |
+| [`assets`](app/src/main/assets) | What the model is told about the phone, and the command `phone` |
 
 Every build takes the newest Emptiness from GitHub, and the version of the app ends with its commit. To build another one, name where it is and its branch:
 

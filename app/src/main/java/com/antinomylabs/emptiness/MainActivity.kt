@@ -194,9 +194,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     }
 
     private fun send() {
-        if (service?.shown?.terminal?.isRunning != true) return begin()
-        val names = pictures.take().joinToString(" ") { "images/${it.name}" }
-        line.send(if (names.isEmpty()) "" else "\n\n" + getString(R.string.sent_pictures, names))
+        val open = service?.shown?.takeIf { it.terminal.isRunning } ?: return begin()
+        val folder = service!!.projects.path(open.project)
+        line.send(pictures.take().map { "$folder/images/${it.name}" })
     }
 
     /** One of the keys above the field. Some are about what is being written there. */

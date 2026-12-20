@@ -18,6 +18,7 @@ relies() {
 relies InputLine.kt 'PROMPT: &str = "› "'
 relies InputLine.kt '"Describe a task '
 relies InputLine.kt '"Add a message '
+relies InputLine.kt 'images::dropped(text)' # a path that is pasted becomes a picture
 relies Open.kt '(ESC) STOP'
 relies Open.kt '.state/lock'
 relies Open.kt 'EnableFocusChange' # it wants to know whether somebody looks

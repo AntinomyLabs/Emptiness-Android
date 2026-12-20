@@ -33,7 +33,6 @@
     <string name="delete_title">删除这个会话？</string>
     <string name="delete_text">删除后无法恢复。项目里的文件会保留。</string>
     <string name="add_picture">添加图片</string>
-    <string name="sent_pictures">图片（用 `see` 查看）：%s</string>
     <string name="may_paste">允许命令读取剪贴板</string>
     <string name="tap_to_open">点这里打开 %s</string>
     <string name="copy_answer">复制上一条回答</string>

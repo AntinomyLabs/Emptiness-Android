@@ -48,16 +48,21 @@ class InputLine(
         copy()
     }
 
-    /** Sends what is in the field, with `more` at its end. Without anything, it is the Enter key. */
-    fun send(more: String) {
+    /** Sends what is in the field, and pictures, named by where Debian has them. Without anything, it is the Enter key. */
+    fun send(pictures: List<String>) {
         val session = open?.terminal ?: return
         scroll.toEnd()
-        val text = (field.text.toString().trimEnd() + more).trimStart()
+        val text = field.text.toString().trim()
         when {
             // It is there already, and perhaps the person has chosen another one from the list.
-            isCommand && more.isEmpty() -> {}
+            isCommand -> {}
             '\n' in text -> replace(text) { session.emulator?.paste(it) }
-            text.isNotEmpty() -> replace(text, session::write)
+            text.isNotEmpty() || pictures.isNotEmpty() -> replace(text, session::write)
+        }
+        // As when a file is dropped on a terminal. Emptiness puts the picture itself into the message.
+        for (picture in pictures) {
+            session.write(" ")
+            session.emulator?.paste("'$picture'")
         }
         session.write("\r")
         copied = ""
