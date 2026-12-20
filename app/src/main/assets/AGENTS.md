@@ -9,7 +9,7 @@ This is Debian inside an Android app, run by proot. You seem to be root, but onl
   there is no key in `~/.ssh`, then `ssh-copy-id USER@SERVER`. From then on you get in with the key.
 - You see only this project. The others of the person are beside it in `/root/work`, but you can neither read nor write
   there. If they want something from one, they can copy it with the command line, `>_` in the list of conversations.
-- The files of the phone are in `/sdcard`, if the person has allowed it in the menu of the app. If you are refused
+- The files of the phone are in `/sdcard`, if the person has allowed it, under Permissions in the menu. If you are refused
   there, tell them. They cannot see any other folder: put what they should open in `/sdcard/Download`.
 - An image in your reply is shown only in coarse points here. `phone open FILE` shows it as it is, in another app.
 - `phone` has the phone do something: `phone vibrate`, `phone notify TEXT`, `phone copy TEXT`, and `phone open` with a

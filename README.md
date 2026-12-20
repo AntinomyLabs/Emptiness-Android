@@ -22,7 +22,7 @@ cd Emptiness-Android
 adb install -r emptiness.apk
 ```
 
-Open the app, send `/login` and choose a provider.
+The app first asks for what it needs, above all to go on in the background. Then send `/login` and choose a provider.
 
 ## Usage
 
@@ -38,6 +38,8 @@ A project is a folder. The conversations in it share its files, and each is a pr
 | Long press | End it, or delete it when it is not open |
 
 A dot marks what is open. When something is done that you are not looking at, a notification says so.
+
+Work goes on while you use another app, once you have allowed it under "Permissions" in the menu. Some makers have a second setting for that, with names such as background activity or auto-start. The app notices when the phone has stopped it all the same, tells you for how long, and leads you there.
 
 ### Writing
 
@@ -78,7 +80,7 @@ From then on both of you get in. The agent can do there whatever that user can, 
 
 There is no sandbox as on macOS. Android keeps commands inside the app, but within it they can do nearly everything: read the sign-in, the SSH keys and what was said in other conversations, and use the network. The folders of other projects are hidden from them. That prevents mistakes, but it would not stop a program that is made to get around it. Linux has means for such limits, Landlock and user namespaces, but the kernel of Android 15 is built without them.
 
-- They reach the app's own folder and the network, and nothing of other apps. "Files on this phone" in the menu opens the phone's shared files to them, as `/sdcard`.
+- They reach the app's own folder and the network, and nothing of other apps. "Files on this phone" under "Permissions" in the menu opens the phone's shared files to them, as `/sdcard`.
 - `apt-get`, `pip` and the like work as on a computer. Docker, system services and programs for x86 do not.
 - "Reset Debian" in the menu removes everything that was installed. Projects, conversations, the sign-in and SSH keys stay. An update of the app brings a newer Debian only after a reset.
 - Uninstalling the app deletes all of it.
@@ -100,6 +102,8 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`ScrollArea.kt`](app/src/main/java/com/antinomylabs/emptiness/ScrollArea.kt) | Scrolling: by pixels, with the phone's own gliding |
 | [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |
 | [`Popup.kt`](app/src/main/java/com/antinomylabs/emptiness/Popup.kt) | The menus |
+| [`Permissions.kt`](app/src/main/java/com/antinomylabs/emptiness/Permissions.kt) | What the person can allow, and how to ask for it |
+| [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) | Notices when the phone has stopped the app |
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
 | [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Pictures.kt`](app/src/main/java/com/antinomylabs/emptiness/Pictures.kt) are parts of it |

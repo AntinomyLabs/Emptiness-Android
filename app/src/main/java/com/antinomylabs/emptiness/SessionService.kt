@@ -49,6 +49,8 @@ class SessionService : Service(), SessionClient {
             look()
         }
 
+    val clock = Clock()
+
     /** 1 and 2 are taken. */
     private var nextNotification = 3
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
@@ -115,18 +117,21 @@ class SessionService : Service(), SessionClient {
             open.watch(looks)
             if (looks) notifications.cancel(open.terminal.mHandle, 2)
         }
-        stayAwake()
     }
 
-    /** The phone may sleep when nothing is done that nobody looks at. */
-    private fun stayAwake() = if (terminals.any { it.works }) awake.acquire(LONGEST_WORK_MS) else awake.release()
+    override fun onTitleChanged(session: TerminalSession) = stayAwake()
+
+    /** The phone may sleep when nothing is done. */
+    private fun stayAwake() {
+        val works = terminals.any { it.works }
+        if (works) awake.acquire(LONGEST_WORK_MS) else awake.release()
+        clock.runs = works
+    }
 
     private fun find(session: TerminalSession) = terminals.find { it.terminal === session }
 
     override fun onBell(session: TerminalSession) {
         val open = find(session) ?: return
-        open.onBell()
-        stayAwake()
         if (open.isShell || viewer != null && open === shown) return
         val answered = Notification.Builder(this, ANSWER).setAutoCancel(true)
             .setContentTitle(getString(R.string.answered)).setContentText(open.project)

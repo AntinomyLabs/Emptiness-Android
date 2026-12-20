@@ -9,9 +9,8 @@ import java.io.File
 class Open(val project: String, val isShell: Boolean, start: Start, folder: File, client: SessionClient) {
     val terminal = TerminalSession(start.program, folder.path, start.arguments, start.environment, SCROLLBACK, client)
 
-    /** It is at work while nobody looks. */
-    var works = false
-        private set
+    /** Emptiness says in the title of the terminal that it is at work. */
+    val works get() = !isShell && terminal.title?.startsWith("●") == true
 
     /** It is in the middle of a picture. Emptiness hides the cursor for as long as that takes. */
     val isDrawing get() = !isShell && terminal.emulator?.isCursorEnabled == false
@@ -25,12 +24,6 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
         if (isShell || looks == watched || emulator == null || !terminal.isRunning) return
         watched = looks
         terminal.write(if (looks) "\u001b[I" else "\u001b[O")
-        // It shows this for as long as it works.
-        works = !looks && emulator.run { screen.getSelectedText(0, 0, mColumns, mRows) }.contains("(ESC) STOP")
-    }
-
-    fun onBell() {
-        works = false
     }
 
     /**

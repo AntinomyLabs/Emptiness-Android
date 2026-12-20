@@ -40,4 +40,20 @@
     <string name="copy_text">复制</string>
     <string name="paste_text">粘贴</string>
     <string name="text_selection_more">更多…</string>
+    <string name="permissions">权限</string>
+    <string name="permissions_about">Emptiness 会在这部手机上自己干活。允许它做什么由你决定，以后也可以在菜单的“权限”里改。</string>
+    <string name="background">在后台继续运行</string>
+    <string name="background_about">切到别的应用或锁屏后，任务不会停。会多用一点电。</string>
+    <string name="notifications">通知</string>
+    <string name="notifications_about">做完了，或者有问题要问你时，提醒你。</string>
+    <string name="phone_files_about">可选。让它读写下载等共享文件。发图片不需要这一项。</string>
+    <string name="allow">允许</string>
+    <string name="allowed">已允许</string>
+    <string name="done">好了</string>
+    <string name="stopped">手机暂停了任务</string>
+    <string name="stopped_text">你离开后，Emptiness 停了%s。允许它在后台继续运行，就不会停了。</string>
+    <string name="stopped_again">你离开后，Emptiness 停了%s。这部手机还有第二道开关：在应用设置的“电池”或“耗电管理”里，把后台完全放开。各品牌叫法不同，比如“允许后台活动”“自启动”。</string>
+    <string name="later">以后再说</string>
+    <string name="settings">去设置</string>
+    <string name="background_given">有些手机还有第二道开关。如果切走后任务还是会停，点这里，到“电池”或“耗电管理”里，把后台完全放开。</string>
 </resources>

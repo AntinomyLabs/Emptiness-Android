@@ -1,18 +1,16 @@
 package com.antinomylabs.emptiness
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.net.Uri
-import android.os.Build
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.os.Bundle
-import android.os.Environment
 import android.os.IBinder
-import android.provider.Settings
 import android.util.TypedValue
 import android.view.ContextMenu
 import android.view.Gravity
@@ -95,6 +93,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         onClick(R.id.to_end) { scroll.returnToEnd() }
         scroll.onAway = { findViewById<View>(R.id.to_end).visibility = if (it) View.VISIBLE else View.GONE }
         bindService(Intent(this, SessionService::class.java), this, BIND_AUTO_CREATE)
+        if (!settings.getBoolean(WELCOMED, false)) {
+            settings.edit().putBoolean(WELCOMED, true).apply()
+            startActivity(Intent(this, Permissions::class.java))
+        }
     }
 
     private fun useTextSize(size: Float) {
@@ -119,6 +121,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         service = (binder as SessionService.Connection).service
         if (visible) service?.viewer = this
         begin()
+        tellStopped()
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
@@ -130,6 +133,24 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         visible = true
         service?.viewer = this
         scroll.onOutput()
+        tellStopped()
+    }
+
+    /** Says when the phone has not let the work go on, and leads to where that is allowed. Once, and once more after that. */
+    private fun tellStopped() {
+        val seconds = service?.clock?.takeStopped() ?: return
+        val mayGoOn = Permissions.mayGoOn(this)
+        val told = if (mayGoOn) TOLD_AGAIN else TOLD
+        if (seconds == 0L || settings.getBoolean(told, false)) return
+        settings.edit().putBoolean(told, true).apply()
+        val time = if (seconds < 120) Measure(seconds, MeasureUnit.SECOND) else Measure(seconds / 60, MeasureUnit.MINUTE)
+        val words = MeasureFormat.getInstance(resources.configuration.locales[0], MeasureFormat.FormatWidth.WIDE)
+        AlertDialog.Builder(this).setTitle(R.string.stopped)
+            .setMessage(getString(if (mayGoOn) R.string.stopped_again else R.string.stopped_text, words.format(time)))
+            .setNegativeButton(R.string.later, null)
+            .setPositiveButton(R.string.settings) { _, _ ->
+                if (mayGoOn) Permissions.go(this) else startActivity(Intent(this, Permissions::class.java))
+            }.show()
     }
 
     override fun onStop() {
@@ -161,7 +182,6 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             service.shown?.takeIf { it in service.open } ?: service.open.lastOrNull()
                 ?: service.openConversation(last?.project ?: Projects.FIRST, last),
         )
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
 
     private fun show(open: Open) {
@@ -236,11 +256,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
                 Look.choose(this@MainActivity, it)
                 recreate()
             }
-            add(R.string.phone_files, Environment.isExternalStorageManager()) {
-                val app = Uri.parse("package:$packageName")
-                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app))
-            }
             add(R.string.may_paste, service.phone.mayPaste) { service.phone.mayPaste = !service.phone.mayPaste }
+            add(R.string.permissions) { startActivity(Intent(this@MainActivity, Permissions::class.java)) }
             addLine()
             add(R.string.reset) { askToReset() }
             add(R.string.end) { open.end() }
@@ -393,6 +410,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private companion object {
         const val TEXT_SIZE = "text size"
+        const val WELCOMED = "welcomed"
+        const val TOLD = "told that it was stopped"
+        const val TOLD_AGAIN = "told that it was stopped although it may go on"
         const val PICTURES = 1
         const val PICTURE_NAMES = "pictures"
         const val PATIENCE_MS = 100L

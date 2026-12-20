@@ -42,4 +42,20 @@
     <string name="copy_text">Copy</string>
     <string name="paste_text">Paste</string>
     <string name="text_selection_more">More…</string>
+    <string name="permissions">Permissions</string>
+    <string name="permissions_about">Emptiness works on this phone by itself. What it may do for that is up to you, and you can change it later, under “Permissions” in the menu.</string>
+    <string name="background">Go on in the background</string>
+    <string name="background_about">Work does not stop when you open another app or lock the phone. It uses a little more power.</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_about">Tells you when it is done, or has a question.</string>
+    <string name="phone_files_about">Optional. It can read and change your shared files, such as downloads. Pictures can be added to a message without this.</string>
+    <string name="allow">Allow</string>
+    <string name="allowed">Allowed</string>
+    <string name="done">Done</string>
+    <string name="stopped">The phone stopped the work</string>
+    <string name="stopped_text">While you were away, Emptiness stood still for %s. Let it go on in the background, and it does not stop.</string>
+    <string name="stopped_again">While you were away, Emptiness stood still for %s. This phone has a second setting for that: open the battery options of the app, and allow everything in the background. Some call it background activity or auto-start.</string>
+    <string name="later">Not now</string>
+    <string name="settings">Settings</string>
+    <string name="background_given">Some phones have a second setting. If work still stops when you leave, tap here and open the battery options, to allow everything in the background.</string>
 </resources>
