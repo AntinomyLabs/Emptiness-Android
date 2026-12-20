@@ -42,6 +42,21 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
         terminal.write(if (looks) "\u001b[I" else "\u001b[O")
     }
 
+    private val shown get() = terminal.emulator?.let(::Shown)
+
+    fun question(): Question? = if (asks) shown?.question() else null
+
+    /** Answers the question with this text, if it is still there. */
+    fun answer(question: String, key: Char): Boolean {
+        val isThere = question()?.text == question
+        if (isThere) terminal.write(key.toString())
+        return isThere
+    }
+
+    fun link(column: Int, row: Int): String? = shown?.link(column, row)
+
+    fun stepsTo(row: Int): Int? = if (isShell) null else shown?.stepsTo(row)
+
     /** Writes into the line. What that held, such as a message that `/undo` took back, makes place. */
     fun write(text: String) {
         if (!isShell) terminal.write(InputLine.CLEAR)

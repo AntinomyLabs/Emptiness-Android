@@ -1,0 +1,7 @@
+// So that fastfetch fits the narrow screen of a phone. Your own file, ~/.config/fastfetch/config.jsonc, comes before this one.
+{
+    "logo": { "source": "debian_small", "position": "top" },
+    "modules": [
+        "title", "separator", "os", "kernel", "uptime", "packages", "shell", "cpu", "memory", "swap", "break", "colors"
+    ]
+}

@@ -9,6 +9,7 @@ import android.content.ServiceConnection
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
+import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
 import android.util.TypedValue
@@ -23,6 +24,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
+import android.widget.Toast
 import androidx.drawerlayout.widget.DrawerLayout
 import com.termux.terminal.TerminalSession
 import kotlin.concurrent.thread
@@ -45,6 +47,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private lateinit var notice: TextView
     private lateinit var attachments: Attachments
     private lateinit var signIn: View
+    private lateinit var answers: Answers
+    private lateinit var send: SendButton
     private lateinit var sidebar: Sidebar
     private val settings by lazy { getPreferences(MODE_PRIVATE) }
     private var service: SessionService? = null
@@ -75,15 +79,16 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         message = findViewById(R.id.message)
         notice = findViewById(R.id.notice)
         signIn = findViewById(R.id.sign_in)
+        answers = Answers(findViewById(R.id.answers))
+        send = findViewById(R.id.send)
         attachments = Attachments(findViewById(R.id.attachments))
         attachments.restore(state?.getStringArray(ATTACHED))
-        attachments.onBusy = { busy -> findViewById<View>(R.id.send).run { isEnabled = !busy; alpha = if (busy) 0.3f else 1f } }
         sidebar = Sidebar(findViewById(R.id.list), this)
         keepClearOfSystem(findViewById(R.id.content), findViewById(R.id.sidebar))
 
         upper = Pane(findViewById(R.id.upper)) {
             line.onOutput()
-            showSignIn()
+            showState()
         }
         lower = Pane(findViewById(R.id.lower))
         active = upper
@@ -91,9 +96,11 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         for (pane in listOf(upper, lower)) {
             pane.terminal.setTerminalViewClient(Touch(pane))
             pane.scroll.onTap = { write(pane) }
+            pane.onLink = ::follow
+            pane.onEnter = { if (line.isCommand) send() else pane.open?.send() }
             registerForContextMenu(pane.terminal)
         }
-        useTextSize(settings.getFloat(TEXT_SIZE, sp(14f)))
+        useTextSize(settings.getFloat(TEXT_SIZE, resources.getDimension(R.dimen.text)))
         val clean = Runnable { upper.open?.cleanOpening() }
         upper.terminal.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
             view.removeCallbacks(clean)
@@ -126,7 +133,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
                 add(R.string.files) { startActivityForResult(Attachments.pickFiles(), PICK) }
             }.show(button)
         }
-        onClick(R.id.send) { send() }
+        send.onSend = ::send
+        send.onStop = { active.terminal.handleKeyCode(KeyEvent.KEYCODE_ESCAPE, 0) }
+        line.onWrite = ::showState
+        attachments.onChange = ::showState
         if (state == null) take(intent)
         bindService(Intent(this, SessionService::class.java), this, BIND_AUTO_CREATE)
         if (!settings.getBoolean(WELCOMED, false)) {
@@ -298,7 +308,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         findViewById<TextView>(R.id.bar_title).setTextColor(getColor(if (pane === lower) R.color.ink else R.color.mute))
         findViewById<View>(R.id.attach).visibility = if (open.isShell) View.GONE else View.VISIBLE
         findViewById<View>(R.id.attachments).visibility = if (open.isShell) View.GONE else View.VISIBLE
-        showSignIn()
+        showState()
         service?.look()
     }
 
@@ -313,11 +323,16 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         message.requestFocus()
     }
 
-    /** Until there is a sign-in. Without the button, one would have to know the command. */
-    private fun showSignIn() {
+    /** What can be done now, besides writing. */
+    private fun showState() {
         val open = active.open ?: return
-        val isWanted = !open.isShell && !open.asks && service?.projects?.isSignedIn == false
-        signIn.visibility = if (isWanted) View.VISIBLE else View.GONE
+        // Without the button, one would have to know the command.
+        val needsSignIn = !open.isShell && !open.asks && service?.projects?.isSignedIn == false
+        signIn.visibility = if (needsSignIn) View.VISIBLE else View.GONE
+        answers.show(upper.open)
+        val hasNothing = message.text.isBlank() && attachments.isEmpty
+        // The line is not covered while a list is open, and that needs the Enter key.
+        send.show(canSend = !attachments.isBusy, canStop = open.works && hasNothing && !attachments.isBusy && line.isCovered)
     }
 
     private fun chooseProvider(button: View) = Popup(this).apply {
@@ -347,6 +362,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private fun send() {
         val open = active.open?.takeIf { it.terminal.isRunning } ?: return begin()
+        // Emptiness would take the letters for answers, and the message would be lost.
+        if (open.asks && !line.isSecret && message.text.isNotBlank()) return say(R.string.answer_first)
         val projects = service!!.projects
         val files = if (open.isShell) emptyList() else attachments.moveTo(projects.folder(open.project))
         line.send(files.map { projects.path(open.project) + "/" + it })
@@ -514,6 +531,13 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }
     }
 
+    private fun follow(link: String) {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
+        runCatching { startActivity(page) }.onFailure { say(R.string.no_app) }
+    }
+
+    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
     /** A tap is for writing. That is done in the terminal itself where it asks for something, as after Ctrl+R. */
     private fun write(pane: Pane) {
         activate(pane)
@@ -530,7 +554,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             return 1f
         }
 
-        override fun onSingleTapUp(e: MotionEvent?) = write(pane)
+        override fun onSingleTapUp(e: MotionEvent?) {
+            if (e == null || !pane.take(e)) write(pane)
+        }
 
         /** Whoever writes wants to see where. */
         override fun onKeyDown(keyCode: Int, e: KeyEvent?, session: TerminalSession?): Boolean {

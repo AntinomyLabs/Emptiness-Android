@@ -33,6 +33,7 @@ enum class Look(val title: Int, private val night: Int?) {
             val colors = TerminalColors.COLOR_SCHEME.mDefaultColors
             val (paper, ink) = context.getColor(R.color.paper) to context.getColor(R.color.ink)
             for (i in GREYS) colors[i] = mix(paper, ink, (i - GREYS.first) / (GREYS.last - GREYS.first).toFloat())
+            context.resources.getIntArray(R.array.basic).copyInto(colors)
             for ((i, color) in NAMED) colors[i] = context.getColor(color)
             colors[TextStyle.COLOR_INDEX_FOREGROUND] = ink
             colors[TextStyle.COLOR_INDEX_BACKGROUND] = paper

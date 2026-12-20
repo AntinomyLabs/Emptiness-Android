@@ -26,7 +26,6 @@
     <style name="SystemDialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
 
     <style name="DialogTitle" parent="Text">
-        <item name="android:textSize">@dimen/dialog_text</item>
         <item name="android:textStyle">bold</item>
     </style>
 
@@ -55,6 +54,26 @@
         <item name="android:background">@drawable/press</item>
         <item name="android:scaleType">center</item>
         <item name="android:tint">@color/mute</item>
+    </style>
+
+    <!-- One beside the name of a project. Its icon is 30 dp large. -->
+    <style name="LargeSign" parent="Sign">
+        <item name="android:layout_width">52dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
+        <item name="android:paddingTop">13dp</item>
+        <item name="android:paddingBottom">13dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+
+    <style name="Title" parent="Row">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@null</item>
+        <item name="android:textSize">@dimen/title</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <!-- The one thing to do next. -->

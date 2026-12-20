@@ -31,17 +31,17 @@ class Attachments(private val row: LinearLayout) {
     /** Of a small picture. */
     private val side = pixels(56)
 
-    /** Whether something is still being copied. The message has to wait for it. */
-    var onBusy: (Boolean) -> Unit = {}
     private var copies = 0
-        set(value) {
-            field = value
-            onBusy(value > 0)
-        }
+
+    /** Something is still being copied. The message has to wait for it. */
+    val isBusy get() = copies > 0
+    val isEmpty get() = files.isEmpty()
+    var onChange: () -> Unit = {}
 
     fun add(addresses: List<Uri>) {
         val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMdd-HHmmss"))
         copies += addresses.size
+        onChange()
         thread {
             addresses.forEachIndexed { i, address ->
                 val result = runCatching { copyPicture(address, "$time-${i + 1}.jpg") ?: copyFile(address) }
@@ -49,6 +49,7 @@ class Attachments(private val row: LinearLayout) {
                     copies--
                     result.onSuccess(::show)
                     result.onFailure(::tell)
+                    onChange()
                 }
             }
         }
@@ -121,6 +122,7 @@ class Attachments(private val row: LinearLayout) {
             files -= file
             file.delete()
             row.removeView(view)
+            onChange()
         }
         files += file
         val size = if (view is ImageView) LinearLayout.LayoutParams(side, side) else LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)

@@ -75,6 +75,7 @@ class SessionService : Service(), SessionClient {
         when (intent?.action) {
             EXIT -> exit()
             REPLY -> reply(intent)
+            CHOOSE -> choose(intent)
         }
         return START_NOT_STICKY
     }
@@ -92,6 +93,14 @@ class SessionService : Service(), SessionClient {
         if (open == null || open.asks) return tell(getString(R.string.not_sent, words), open)
         open.write(words)
         open.send()
+        notices.remove(open)
+    }
+
+    /** One of the answers in a notification. */
+    private fun choose(intent: Intent) {
+        val open = terminals.find { it.terminal.mHandle == intent.getStringExtra(TERMINAL) }
+        val (question, key) = Notices.choice(intent)
+        if (open?.answer(question, key) != true) return tell(getString(R.string.not_sent, key.uppercase()), open)
         notices.remove(open)
     }
 
@@ -161,15 +170,16 @@ class SessionService : Service(), SessionClient {
     /** Calls the person, with what Emptiness has said. */
     private fun answer(open: Open) {
         val asks = open.asks
+        val question = open.question()
         thread {
             val id = open.conversation()
             val name = projects.conversations().find { it.id == id }?.title.orEmpty().ifBlank { open.project }
             // Some phones show both in one line, and that is to have room for the answer.
             val title = if (name.length > LONGEST_TITLE) name.take(LONGEST_TITLE).trimEnd { it == ' ' || it.isHighSurrogate() } + "…" else name
             val said = runCatching { id?.takeIf { !asks }?.let { projects.answer(it, open.began) } }.getOrNull()
-            val text = said ?: getString(if (asks) R.string.asks else R.string.answered)
+            val text = said ?: question?.text ?: getString(if (asks) R.string.asks else R.string.answered)
             main.post {
-                if (!isSeen(open) && open in terminals) notices.answer(open, title, text, canReply = said != null)
+                if (!isSeen(open) && open in terminals) notices.answer(open, title, text, canReply = said != null, question)
             }
         }
     }
@@ -209,6 +219,7 @@ class SessionService : Service(), SessionClient {
         const val TERMINAL = "terminal"
         const val EXIT = "exit"
         const val REPLY = "reply"
+        const val CHOOSE = "choose"
         private const val LONGEST_WORK_MS = 3 * 60 * 60 * 1000L
         private const val TELLING_MS = 10_000L
         private const val TITLE_MS = 300L

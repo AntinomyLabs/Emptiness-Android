@@ -38,14 +38,20 @@ class InputLine(
         private set
     private val usualType = field.inputType
 
+    /** The field has another text. */
+    var onWrite: () -> Unit = {}
     val isCommand get() = copied.isNotEmpty()
-    val isCovered get() = cover.visibility == View.VISIBLE
+    var isCovered = false
+        private set
 
     init {
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(text: Editable?) = copy()
+            override fun afterTextChanged(text: Editable?) {
+                copy()
+                onWrite()
+            }
         })
         terminal.viewTreeObserver.addOnPreDrawListener { place(); true }
     }
@@ -142,16 +148,25 @@ class InputLine(
         return text.padEnd(length).take(length)
     }
 
+    private fun rowBelowQuestion(): Int? {
+        val emulator = above?.takeIf { it.asks }?.terminal?.emulator ?: return null
+        return (emulator.cursorRow + 1 until emulator.mRows).find { row ->
+            val text = emulator.screen.getSelectedText(0, row, emulator.mColumns, row)
+            EMPTY.any { text.startsWith(PROMPT + it) }
+        }
+    }
+
     /** Before every picture, because the line moves with whatever is above it. */
     private fun place() {
         if (above?.isDrawing == true) return
         val line = line()
         val copied = if (open === above) copied else ""
-        val covers = line != null && (line.isEmpty() && copied.isEmpty() || line == copied)
-        cover.visibility = if (covers) View.VISIBLE else View.INVISIBLE
-        if (!covers) return
-        val row = terminal.mEmulator.cursorRow - terminal.topRow
-        cover.translationY = scroll.above + row * scroll.line + terminal.translationY
+        isCovered = line != null && (line.isEmpty() && copied.isEmpty() || line == copied)
+        // While Emptiness asks something, the cursor is at the answers, and the line below them can not be written in.
+        val row = if (isCovered) terminal.mEmulator.cursorRow else rowBelowQuestion()
+        cover.visibility = if (row != null) View.VISIBLE else View.INVISIBLE
+        if (row == null) return
+        cover.translationY = scroll.above + (row - terminal.topRow) * scroll.line + terminal.translationY
         cover.clipBounds = Rect(0, 0, cover.width, scroll.line)
     }
 

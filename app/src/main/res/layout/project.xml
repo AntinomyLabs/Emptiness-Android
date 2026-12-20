@@ -6,21 +6,17 @@
 
     <TextView
         android:id="@+id/name"
-        style="@style/Row"
-        android:layout_width="0dp"
-        android:layout_weight="1"
-        android:background="@null"
-        android:textStyle="bold" />
+        style="@style/Title" />
 
     <ImageButton
         android:id="@+id/shell"
-        style="@style/Sign"
+        style="@style/LargeSign"
         android:contentDescription="@string/shell"
         android:src="@drawable/shell" />
 
     <ImageButton
         android:id="@+id/add"
-        style="@style/Sign"
+        style="@style/LargeSign"
         android:contentDescription="@string/new_conversation"
         android:src="@drawable/plus" />
 </LinearLayout>

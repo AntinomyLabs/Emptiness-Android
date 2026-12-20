@@ -83,4 +83,7 @@
     <string name="up">Up</string>
     <string name="down">Down</string>
     <string name="right">Right</string>
+    <string name="stop">Stop</string>
+    <string name="answer_first">Answer the question first</string>
+    <string name="no_app">No app can open this</string>
 </resources>

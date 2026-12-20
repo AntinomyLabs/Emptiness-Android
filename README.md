@@ -45,11 +45,13 @@ Work goes on while you use another app, once you have allowed it under "Permissi
 
 ### Writing
 
-Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. Begin with `/` for the commands: those that fit are listed while you write, and the arrow keys above the field choose one. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
+Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. While the agent works it is a stop button, until you write something. Begin with `/` for the commands: those that fit are listed while you write. In this list and others, tap an entry to go to it, and tap it again to choose it. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
 
 The button beside the field adds pictures and other files to your next message. You can also share them, or a text, from another app. They are copied into `images` and `files` in the project, pictures no larger than a model can use. With DeepSeek, `deepseek-flash` can see pictures and `deepseek-v4-pro` cannot. Other files it opens with what it has or installs.
 
-A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
+When the agent asks something, the answers are buttons below the conversation, and in the notification if you are not looking. Where there is little room, as above the keyboard, tap them in the conversation itself.
+
+Tap an address to open it. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
 
 New output is followed only at the end. Scroll up, and what you read stays where it is until you scroll back, tap `↓` or send something.
 
@@ -106,6 +108,8 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Open.kt`](app/src/main/java/com/antinomylabs/emptiness/Open.kt) | A terminal that is open |
 | [`Split.kt`](app/src/main/java/com/antinomylabs/emptiness/Split.kt) | The conversation and the command line, one above the other. [`Pane.kt`](app/src/main/java/com/antinomylabs/emptiness/Pane.kt) is one of the two |
 | [`InputLine.kt`](app/src/main/java/com/antinomylabs/emptiness/InputLine.kt) | Makes the phone's field and the input line of Emptiness one. [`Field.kt`](app/src/main/java/com/antinomylabs/emptiness/Field.kt) gives it the same look |
+| [`Shown.kt`](app/src/main/java/com/antinomylabs/emptiness/Shown.kt) | Finds lists, questions and addresses on the screen of a terminal |
+| [`Answers.kt`](app/src/main/java/com/antinomylabs/emptiness/Answers.kt) | The answers to a question, as buttons |
 | [`ScrollArea.kt`](app/src/main/java/com/antinomylabs/emptiness/ScrollArea.kt) | Scrolling: by pixels, with the phone's own gliding |
 | [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |
 | [`TerminalPaint.kt`](app/src/main/java/com/antinomylabs/emptiness/TerminalPaint.kt) | Draws the letters of the terminal, real bold ones too. [`font.py`](font.py) makes the font |
@@ -115,8 +119,8 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) | Notices when the phone has stopped the app |
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
-| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
-| [`assets`](app/src/main/assets) | What the model is told about the phone, and the command `phone` |
+| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt), [`SendButton.kt`](app/src/main/java/com/antinomylabs/emptiness/SendButton.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
+| [`assets`](app/src/main/assets) | What the model is told about the phone, the command `phone`, and a layout of fastfetch for a narrow screen |
 
 Every build takes the newest Emptiness from GitHub, and the version of the app ends with its commit. To build another one, name where it is and its branch:
 

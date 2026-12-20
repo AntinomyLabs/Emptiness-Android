@@ -74,7 +74,8 @@ class KeyRow(context: Context, attributes: AttributeSet?) : LinearLayout(context
         gravity = Gravity.CENTER
         maxLines = 1
         setTextColor(context.getColor(R.color.mute))
-        setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, TypedValue.COMPLEX_UNIT_SP) // the phone's text can be huge
+        val usual = resources.getDimensionPixelSize(R.dimen.text)
+        setAutoSizeTextTypeUniformWithConfiguration(usual / 2, usual, 1, TypedValue.COMPLEX_UNIT_PX) // the phone's text can be huge
     }
 
     private fun arrow(icon: Int, name: Int) = ImageView(context).apply {

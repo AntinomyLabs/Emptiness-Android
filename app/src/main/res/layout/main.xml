@@ -12,47 +12,46 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:gravity="center_vertical">
+            android:layout_height="wrap_content">
 
-            <!-- The icon begins in the first column, and the name in the fifth. -->
+            <!-- The icon begins in the first column. -->
             <ImageButton
                 android:id="@+id/open_sidebar"
-                style="@style/Sign"
+                style="@style/LargeSign"
                 android:contentDescription="@string/conversations"
-                android:paddingEnd="14dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="18dp"
                 android:src="@drawable/list" />
 
             <TextView
                 android:id="@+id/project"
-                style="@style/Row"
-                android:layout_width="0dp"
-                android:layout_marginStart="-12dp"
-                android:layout_weight="1"
-                android:background="@null"
-                android:textStyle="bold" />
+                style="@style/Title"
+                android:layout_marginStart="-12dp" />
 
             <ImageButton
                 android:id="@+id/beside"
-                style="@style/Sign"
+                style="@style/LargeSign"
                 android:contentDescription="@string/shell"
-                android:paddingStart="12dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="6dp"
                 android:src="@drawable/shell" />
 
             <ImageButton
                 android:id="@+id/begin"
-                style="@style/Sign"
+                style="@style/LargeSign"
                 android:contentDescription="@string/new_conversation"
-                android:paddingStart="12dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="6dp"
                 android:src="@drawable/plus" />
 
             <!-- Ends where the lines of the terminal do. Those before it are moved a little towards it. -->
             <ImageButton
                 android:id="@+id/menu"
-                style="@style/Sign"
+                style="@style/LargeSign"
                 android:layout_width="44dp"
                 android:contentDescription="@string/menu"
                 android:paddingStart="10dp"
+                android:paddingEnd="4dp"
                 android:src="@drawable/more" />
         </LinearLayout>
 
@@ -67,12 +66,26 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical">
 
-                <include
-                    android:id="@+id/upper"
-                    layout="@layout/pane"
+                <!-- The answers take their room from the conversation, so that the split does not change with them. -->
+                <com.antinomylabs.emptiness.WithAnswers
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="1" />
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <include
+                        android:id="@+id/upper"
+                        layout="@layout/pane"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <LinearLayout
+                        android:id="@+id/answers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </com.antinomylabs.emptiness.WithAnswers>
 
                 <include layout="@layout/bar" />
 
@@ -102,6 +115,7 @@
             android:layout_marginTop="12dp"
             android:text="@string/sign_in"
             android:visibility="gone" />
+
 
         <!-- Above this line is the terminal. Below it is what the person operates it with. -->
         <View
@@ -162,7 +176,7 @@
                 android:contentDescription="@string/attach"
                 android:src="@drawable/attach" />
 
-            <ImageButton
+            <com.antinomylabs.emptiness.SendButton
                 android:id="@+id/send"
                 style="@style/Sign"
                 android:contentDescription="@string/send"
@@ -189,12 +203,14 @@
             android:divider="@null"
             android:listSelector="@android:color/transparent" />
 
-        <TextView
+        <!-- Begins where the names do. -->
+        <ImageButton
             android:id="@+id/new_project"
-            style="@style/Row"
-            android:layout_width="match_parent"
-            android:paddingHorizontal="@dimen/edge"
-            android:text="@string/new_project"
-            android:textColor="@color/mute" />
+            style="@style/LargeSign"
+            android:contentDescription="@string/new_project"
+            android:paddingStart="4dp"
+            android:paddingEnd="18dp"
+            android:src="@drawable/project"
+            android:tooltipText="@string/new_project" />
     </LinearLayout>
 </androidx.drawerlayout.widget.DrawerLayout>

@@ -71,6 +71,11 @@ class Debian(private val context: Context) {
         val own = File(system, "usr/local/bin/phone")
         context.assets.open("phone").use { from -> own.outputStream().use(from::copyTo) }
         own.setExecutable(true)
+        val narrow = File(system, "etc/fastfetch/config.jsonc")
+        if (!narrow.exists()) {
+            narrow.parentFile?.mkdirs()
+            context.assets.open("fastfetch.jsonc").use { from -> narrow.outputStream().use(from::copyTo) }
+        }
         // Here Emptiness keeps files for /undo, with no settings but those in the store itself.
         val store = File(home, ".emptiness/files.git/config")
         if (!store.exists()) {

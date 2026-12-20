@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Those of the theme in crates/tui/src/theme.rs. -->
+<!-- Those of the theme in crates/tui/src/theme.rs, except for `dim`, which would be too faint for the small letters of a phone. -->
 <resources>
     <color name="paper">#08090A</color>
     <color name="ink">#EBECEC</color>
     <color name="mute">#8F9294</color>
-    <color name="dim">#55585A</color>
+    <color name="dim">#707375</color>
     <color name="rule">#2E2F31</color>
     <color name="block">#242526</color>
     <color name="keyword">#9CB4E4</color>
@@ -16,4 +16,24 @@
     <color name="caution">#F0C04C</color>
     <color name="danger">#FF5C5C</color>
     <bool name="light">false</bool>
+
+    <!-- The sixteen that other programs know: black, red, green, yellow, blue, magenta, cyan and white, then the bright ones. -->
+    <array name="basic">
+        <item>#2E2F31</item>
+        <item>#E67F7F</item>
+        <item>#7EC98F</item>
+        <item>#D4B682</item>
+        <item>#9CB4E4</item>
+        <item>#C8A2DE</item>
+        <item>#86C6CE</item>
+        <item>#C9CBCC</item>
+        <item>#707375</item>
+        <item>#FF8A8A</item>
+        <item>#94DDA5</item>
+        <item>#F0C04C</item>
+        <item>#B4C8F2</item>
+        <item>#DAB8EC</item>
+        <item>#A0DCE3</item>
+        <item>#EBECEC</item>
+    </array>
 </resources>

@@ -27,6 +27,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** A space that the terminal does not count as one. */
+private const val HELD = '\u00a0'
+
 /**
  * Lets the terminal follow the finger by pixels, and glide on like every list of the phone. By itself the terminal moves
  * by whole lines, glides many times faster than the finger was, and goes back to the end with every output.
@@ -104,12 +107,27 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
     /** With another size, as when the keyboard opens, the terminal goes to the end. */
     private fun keepPlace(change: () -> Unit) {
         val lines = (position - end) / line.toFloat()
-        change()
+        holdRows(change)
         free = countFree()
         moveTo(end + (lines * line).roundToInt())
         // What is less than a row would be free below the last one. The terminal has four rows at least.
         val room = height - above
         translationY = if (room < 4 * line) 0f else (room % line).toFloat()
+    }
+
+    /**
+     * When the window becomes lower, the terminal drops one row from its end for each empty one below the cursor, also when
+     * there is text below that. So those hold something meanwhile that is not seen.
+     */
+    private fun holdRows(change: () -> Unit) {
+        val emulator = terminal.mEmulator?.takeIf { !it.hasWindow() } ?: return change()
+        fun replace(old: Char, new: Char) {
+            val below = emulator.cursorRow + 1 until emulator.mRows - countFree()
+            for (row in below) if (emulator.screen.isBlank(row, old)) emulator.screen.run { setChar(0, row, new.code, getStyleAt(row, 0)) }
+        }
+        replace(' ', HELD)
+        change()
+        replace(HELD, ' ')
     }
 
     private fun countFree(): Int {
@@ -118,9 +136,10 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
         return below.takeWhile { row -> emulator.screen.isBlank(row) }.size
     }
 
-    private fun TerminalBuffer.isBlank(row: Int): Boolean {
+    /** With `first` in the first column, and nothing after that. */
+    private fun TerminalBuffer.isBlank(row: Int, first: Char = ' '): Boolean {
         val line = allocateFullLineIfNecessary(externalToInternalRow(row))
-        return (0 until line.spaceUsed).all { line.mText[it] == ' ' }
+        return line.mText[0] == first && (1 until line.spaceUsed).all { line.mText[it] == ' ' }
     }
 
     /** New output is followed only at the end. Elsewhere, what the person reads stays where it is. */

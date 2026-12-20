@@ -32,9 +32,12 @@ class Notices(private val context: Context) {
     }
 
     /** Emptiness is done, or has a question. Only an answer can be replied to. */
-    fun answer(open: Open, title: String, text: String, canReply: Boolean) {
+    fun answer(open: Open, title: String, text: String, canReply: Boolean, question: Question?) {
         val notice = loud(title, text).setSubText(open.project)
         if (canReply) notice.addAction(reply(open))
+        // Android shows no more than three, and to leave one out would not be fair.
+        val answers = question?.answers.orEmpty().takeIf { it.size <= 3 }.orEmpty()
+        answers.forEach { (key, words) -> notice.addAction(choice(open, text, key, words)) }
         manager.notify(open.terminal.mHandle, 2, build(notice, open))
     }
 
@@ -62,6 +65,15 @@ class Notices(private val context: Context) {
             .build()
     }
 
+    private fun choice(open: Open, question: String, key: Char, words: String): Notification.Action {
+        val intent = toService(SessionService.CHOOSE).putExtra(SessionService.TERMINAL, open.terminal.mHandle)
+            .putExtra(QUESTION, question).putExtra(KEY, key)
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val sent = PendingIntent.getService(context, (open.terminal.mHandle + key).hashCode(), intent, flags)
+        return Notification.Action.Builder(null, words, sent)
+            .apply { if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build()
+    }
+
     private fun toService(action: String) = Intent(context, SessionService::class.java).setAction(action)
 
     private fun build(notice: Notification.Builder, about: Open? = null, view: Intent? = null): Notification {
@@ -77,6 +89,11 @@ class Notices(private val context: Context) {
         private const val OPEN = "open"
         private const val ANSWER = "answer"
         private const val WORDS = "words"
+        private const val QUESTION = "question"
+        private const val KEY = "key"
+
+        /** The question, and the key for the answer that was tapped. */
+        fun choice(tapped: Intent) = tapped.getStringExtra(QUESTION).orEmpty() to tapped.getCharExtra(KEY, ' ')
 
         /** What the person wrote into a notification. */
         fun words(reply: Intent): String =

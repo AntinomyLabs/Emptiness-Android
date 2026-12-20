@@ -1,8 +1,11 @@
 package com.antinomylabs.emptiness
 
 import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import com.termux.view.TerminalView
+import kotlin.math.abs
 
 /** A place for a terminal on the screen, with its own scrolling. */
 class Pane(val view: View, private val onShown: () -> Unit = {}) {
@@ -57,6 +60,27 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
         terminal.removeCallbacks(showOutput)
         scroll.onOutput()
         onShown()
+    }
+
+    var onLink: (String) -> Unit = {}
+
+    /** The chosen entry of a list is wanted. */
+    var onEnter: () -> Unit = {}
+
+    /** A tap in a list goes to that entry, and one on the chosen entry takes it. A tap on an address opens the page. */
+    fun take(tap: MotionEvent): Boolean {
+        val (column, row) = terminal.getColumnAndRow(tap, true)
+        val steps = open?.stepsTo(row)
+        val link = if (steps == null) open?.link(column, row) else null
+        when {
+            link != null -> onLink(link)
+            steps == null -> return false
+            steps == 0 -> onEnter()
+            else -> repeat(abs(steps)) {
+                terminal.handleKeyCode(if (steps > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP, 0)
+            }
+        }
+        return true
     }
 
     /** The lines that can be seen. */
