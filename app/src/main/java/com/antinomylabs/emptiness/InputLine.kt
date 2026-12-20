@@ -2,8 +2,11 @@ package com.antinomylabs.emptiness
 
 import android.graphics.Rect
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
+import android.text.method.PasswordTransformationMethod
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import com.termux.view.TerminalView
 
@@ -27,6 +30,10 @@ class InputLine(
     /** Emptiness is about to complete the command. */
     private var completes = false
 
+    /** Emptiness asks for a key. */
+    private var isSecret = false
+    private val usualType = field.inputType
+
     val isCommand get() = copied.isNotEmpty()
     val isCovered get() = cover.visibility == View.VISIBLE
 
@@ -41,38 +48,26 @@ class InputLine(
 
     fun attach(other: Open) {
         if (other === open) return
-        // What was begun belongs to the terminal it was for.
-        if (open != null) field.text.clear()
+        // A message goes along, as the files above it do. Nothing else is of use in another terminal.
+        val isMessage = !isCommand && !isSecret && open?.isShell == false && !other.isShell
+        if (open != null && !isMessage) field.text.clear()
         copied = ""
         open = other
+        hide(false)
+        field.setHint(if (other.isShell) R.string.command else R.string.message)
         copy()
     }
 
-    /** Sends what is in the field, and pictures, named by where Debian has them. Without anything, it is the Enter key. */
-    fun send(pictures: List<String>) {
-        val session = open?.terminal ?: return
+    /** Sends what is in the field, and files, named by where Debian has them. */
+    fun send(files: List<String>) {
+        val open = open ?: return
         scroll.toEnd()
         val text = field.text.toString().trim()
-        when {
-            // It is there already, and perhaps the person has chosen another one from the list.
-            isCommand -> {}
-            '\n' in text -> replace(text) { session.emulator?.paste(it) }
-            text.isNotEmpty() || pictures.isNotEmpty() -> replace(text, session::write)
-        }
-        // As when a file is dropped on a terminal. Emptiness puts the picture itself into the message.
-        for (picture in pictures) {
-            session.write(" ")
-            session.emulator?.paste("'$picture'")
-        }
-        session.write("\r")
+        // A command is there already, and perhaps the person has chosen another one from the list.
+        if (!isCommand && (text.isNotEmpty() || files.isNotEmpty())) open.write(text)
+        open.send(files)
         copied = ""
         field.text.clear()
-    }
-
-    /** What the line held, such as a message that `/undo` took back, makes place for the new one. */
-    private fun replace(text: String, write: (String) -> Unit) {
-        if (open?.isShell == false) open?.terminal?.write(CLEAR)
-        write(text)
     }
 
     /** After Tab. What Emptiness makes of the command then has to be in the field too. */
@@ -81,6 +76,7 @@ class InputLine(
     }
 
     fun onOutput() {
+        hide(text()?.startsWith(KEY) == true)
         val line = line() ?: return
         if (!completes || line == copied || !line.startsWith("/")) return
         completes = false
@@ -104,14 +100,28 @@ class InputLine(
         copied = wanted
     }
 
-    /** What is in the line, up to the cursor. Empty when Emptiness only says there what could be. */
-    private fun line(): String? {
+    /** Shows points in the place of a key, and tells the keyboard that this is nothing to learn from. */
+    private fun hide(secret: Boolean) {
+        if (secret == isSecret) return
+        isSecret = secret
+        field.transformationMethod = if (secret) PasswordTransformationMethod.getInstance() else null
+        field.setRawInputType(if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else usualType)
+        field.setHint(if (secret) R.string.key else R.string.message)
+        field.context.getSystemService(InputMethodManager::class.java).restartInput(field)
+    }
+
+    /** The row with the cursor, if that is the line. */
+    private fun text(): String? {
         val emulator = open?.takeIf { !it.isShell }?.terminal?.emulator ?: return null
         val row = emulator.screen.getSelectedText(0, emulator.cursorRow, emulator.mColumns, emulator.cursorRow)
-        if (!row.startsWith(PROMPT)) return null
-        val text = row.removePrefix(PROMPT)
+        return if (row.startsWith(PROMPT)) row.removePrefix(PROMPT) else null
+    }
+
+    /** What is in the line, up to the cursor. Empty when Emptiness only says there what could be. */
+    private fun line(): String? {
+        val text = text() ?: return null
         if (EMPTY.any(text::startsWith)) return ""
-        val length = emulator.cursorCol - PROMPT.length
+        val length = open!!.terminal.emulator.cursorCol - PROMPT.length
         return text.padEnd(length).take(length)
     }
 
@@ -131,6 +141,7 @@ class InputLine(
         /** Removes 30 lines from the end: what is before the cursor, then the line break. Escape would stop the work. */
         val CLEAR = "\u0005" + "\u0015\u007f".repeat(30)
         const val PROMPT = "› "
-        private val EMPTY = listOf("Describe a task", "Add a message")
+        private const val KEY = "Paste it here"
+        private val EMPTY = listOf("Describe a task", "Add a message", KEY)
     }
 }

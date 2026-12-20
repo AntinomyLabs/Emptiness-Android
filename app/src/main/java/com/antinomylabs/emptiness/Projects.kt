@@ -15,6 +15,8 @@ class Projects(context: Context, home: File) {
     private val work = File(home, "work")
     private val sessions = File(home, ".emptiness/sessions")
     private val trace = File(home, ".emptiness/trace")
+    private val keys = File(home, ".emptiness/auth.json")
+    private val variables = File(home, "environment")
 
     /** What the model has to know about the phone. Emptiness points it to a file of this name in the project. */
     private val note = context.assets.open(NOTE).bufferedReader().use { it.readText() }
@@ -28,6 +30,9 @@ class Projects(context: Context, home: File) {
             (old + given).forEach { it.writeText(note) }
         }
     }
+
+    /** Whether there is a sign-in, or a key among the variables of the person. The file of no sign-in is `{}`. */
+    val isSignedIn get() = keys.length() > 2 || variables.exists() && "_API_KEY=" in variables.readText()
 
     /** Without those that proot could not show: it takes the colon for the end of the path. */
     fun names(): List<String> = work.listFiles().orEmpty().filter { it.isDirectory && ':' !in it.name }.map { it.name }
@@ -50,8 +55,24 @@ class Projects(context: Context, home: File) {
         val used = transcript(folder.name).lastModified().takeIf { it > 0 } ?: return@mapNotNull null
         val about = runCatching { JSONObject(File(folder, ".state/meta.json").readText()) }.getOrNull()
         val path = about?.optString("cwd")?.takeIf { it.startsWith(WORK) } ?: return@mapNotNull null
-        Conversation(folder.name, path.removePrefix(WORK).substringBefore('/'), about.optString("title"), used)
+        val name = name(folder.name).takeIf { it.exists() }?.readText() ?: about.optString("title")
+        Conversation(folder.name, path.removePrefix(WORK).substringBefore('/'), name, used)
     }.sortedByDescending { it.used }
+
+    /** Gives it a name of the person's. Without one, it is called by its first words again. */
+    fun rename(conversation: Conversation, name: String) {
+        if (name.isBlank()) name(conversation.id).delete() else name(conversation.id).writeText(name.trim())
+    }
+
+    /** What Emptiness said at the end of the work that began at `time`, without the signs for headings and the like. */
+    fun answer(id: String, time: Long): String? {
+        val file = transcript(id).takeIf { it.lastModified() >= time } ?: return null
+        val messages = JSONObject(file.readText()).getJSONArray("messages")
+        val last = messages.getJSONObject(messages.length() - 1).takeIf { it.getString("role") == "assistant" }
+        val parts = last?.optJSONArray("content") ?: return null
+        return List(parts.length(), parts::getJSONObject).filter { it.getString("type") == "text" }
+            .joinToString("\n") { it.getString("text") }.replace(SIGNS, "").trim().ifEmpty { null }
+    }
 
     /** Emptiness goes on with the conversation that was used last in a project. */
     fun makeLast(conversation: Conversation) {
@@ -63,11 +84,15 @@ class Projects(context: Context, home: File) {
 
     private fun transcript(id: String) = File(sessions, "$id/transcript.json")
 
+    /** Not in the file that Emptiness has for its title: it writes that anew with every message. */
+    private fun name(id: String) = File(sessions, "$id/name")
+
     companion object {
         /** The project that is there from the beginning. */
         const val FIRST = "general"
         private const val WORK = "/root/work/"
         private const val NOTE = "AGENTS.md"
+        private val SIGNS = Regex("""\*\*|`|^#+ """, RegexOption.MULTILINE)
     }
 }
 

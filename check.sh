@@ -18,8 +18,10 @@ relies() {
 relies InputLine.kt 'PROMPT: &str = "› "'
 relies InputLine.kt '"Describe a task '
 relies InputLine.kt '"Add a message '
-relies InputLine.kt 'images::dropped(text)' # a path that is pasted becomes a picture
+relies InputLine.kt '"Paste it here, then press enter"' # it asks for a key
+relies Open.kt 'images::dropped(text)' # a path that is pasted becomes a picture
 relies Open.kt "(_, Some(_)) => '●'" # the title while it works
+relies Open.kt "(Some(_), _) => '?'"
 relies Open.kt '.state/lock'
 relies Open.kt 'EnableFocusChange' # it wants to know whether somebody looks
 relies Open.kt '?25l' # no cursor while it draws
@@ -27,6 +29,9 @@ relies Projects.kt 'join("sessions")'
 relies Projects.kt 'join("trace")'
 relies Projects.kt '"transcript.json"'
 relies Projects.kt '.state/meta.json'
+relies Projects.kt 'join("auth.json")'
+relies SessionService.kt 'write_all(b"\x07")' # it rings when it is done
+relies MainActivity.kt '"/login" => match find_provider(host, rest)' # a provider can follow the command
 relies Debian.kt '"EMPTINESS_THEME"'
 relies Debian.kt 'files.git'
 relies Look.kt '"COLORTERM"'

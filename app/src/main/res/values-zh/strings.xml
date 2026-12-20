@@ -20,7 +20,6 @@
     <string name="open">Emptiness 正在运行</string>
     <string name="answered">Emptiness 做完了，或者有问题要问你</string>
     <string name="end">结束</string>
-    <string name="end_all">全部结束</string>
     <string name="reset_text">会删除代理装过的所有工具，并结束正在运行的任务。项目、会话和登录信息会保留。</string>
     <string name="conversations">项目和会话</string>
     <string name="new_conversation">新会话</string>
@@ -32,7 +31,6 @@
     <string name="delete">删除</string>
     <string name="delete_title">删除这个会话？</string>
     <string name="delete_text">删除后无法恢复。项目里的文件会保留。</string>
-    <string name="add_picture">添加图片</string>
     <string name="may_paste">允许命令读取剪贴板</string>
     <string name="tap_to_open">点这里打开 %s</string>
     <string name="copy_answer">复制上一条回答</string>
@@ -56,4 +54,19 @@
     <string name="later">以后再说</string>
     <string name="settings">去设置</string>
     <string name="background_given">有些手机还有第二道开关。如果切走后任务还是会停，点这里，到“电池”或“耗电管理”里，把后台完全放开。</string>
+    <string name="attach">添加图片或文件</string>
+    <string name="pictures">图片</string>
+    <string name="files">文件</string>
+    <string name="exit">退出</string>
+    <string name="end_this">结束当前</string>
+    <string name="exit_title">停止任务并退出？</string>
+    <string name="exit_text">还在进行的任务会中断，会话会保留。</string>
+    <string name="rename">改名</string>
+    <string name="first_words">留空则用第一句话</string>
+    <string name="save">保存</string>
+    <string name="reply">回复</string>
+    <string name="asks">有问题要问你</string>
+    <string name="not_sent">没有发出去：%s</string>
+    <string name="sign_in">登录</string>
+    <string name="key">把密钥粘贴到这里，再点发送</string>
 </resources>

@@ -22,7 +22,7 @@ cd Emptiness-Android
 adb install -r emptiness.apk
 ```
 
-The app first asks for what it needs, above all to go on in the background. Then send `/login` and choose a provider.
+The app first asks for what it needs, above all to go on in the background. Then tap "Sign in" and choose a provider.
 
 ## Usage
 
@@ -35,9 +35,11 @@ A project is a folder. The conversations in it share its files, and each is a pr
 | `＋` | Begin a conversation in this project |
 | `>_` | Open a command line in its folder |
 | Tap | Go to a conversation, or on with an earlier one |
-| Long press | End it, or delete it when it is not open |
+| Long press | Give it another name, end it, or delete it when it is not open |
 
-A dot marks what is open. When something is done that you are not looking at, a notification says so.
+A dot marks what is open. When something is done that you are not looking at, a notification shows the beginning of the answer, and you can reply in it.
+
+"Exit" in the menu, or in the notification that stays while something is open, ends everything. Conversations are kept.
 
 Work goes on while you use another app, once you have allowed it under "Permissions" in the menu. Some makers have a second setting for that, with names such as background activity or auto-start. The app notices when the phone has stopped it all the same, tells you for how long, and leads you there.
 
@@ -45,7 +47,7 @@ Work goes on while you use another app, once you have allowed it under "Permissi
 
 Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. Begin with `/` for the commands: those that fit are listed while you write, and the arrow keys above the field choose one. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
 
-The picture button adds photos. They are copied into `images` in the project, no larger than a model can use, and go with your next message. With DeepSeek, `deepseek-flash` can see them and `deepseek-v4-pro` cannot.
+The button beside the field adds pictures and other files to your next message. You can also share them, or a text, from another app. They are copied into `images` and `files` in the project, pictures no larger than a model can use. With DeepSeek, `deepseek-flash` can see pictures and `deepseek-v4-pro` cannot. Other files it opens with what it has or installs.
 
 A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
 
@@ -102,11 +104,12 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`ScrollArea.kt`](app/src/main/java/com/antinomylabs/emptiness/ScrollArea.kt) | Scrolling: by pixels, with the phone's own gliding |
 | [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |
 | [`Popup.kt`](app/src/main/java/com/antinomylabs/emptiness/Popup.kt) | The menus |
+| [`Notices.kt`](app/src/main/java/com/antinomylabs/emptiness/Notices.kt) | The notifications |
 | [`Permissions.kt`](app/src/main/java/com/antinomylabs/emptiness/Permissions.kt) | What the person can allow, and how to ask for it |
 | [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) | Notices when the phone has stopped the app |
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
-| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Pictures.kt`](app/src/main/java/com/antinomylabs/emptiness/Pictures.kt) are parts of it |
+| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
 | [`assets`](app/src/main/assets) | What the model is told about the phone, and the command `phone` |
 
 Every build takes the newest Emptiness from GitHub, and the version of the app ends with its commit. To build another one, name where it is and its branch:

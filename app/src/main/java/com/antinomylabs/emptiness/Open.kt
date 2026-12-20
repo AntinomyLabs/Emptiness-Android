@@ -12,6 +12,19 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     /** Emptiness says in the title of the terminal that it is at work. */
     val works get() = !isShell && terminal.title?.startsWith("●") == true
 
+    /** It waits for the answer to a question. */
+    val asks get() = !isShell && terminal.title?.startsWith("?") == true
+
+    /** When the last work began, or that which goes on. */
+    var began = 0L
+        private set
+    private var worked = false
+
+    fun onTitle() {
+        if (works && !worked) began = System.currentTimeMillis()
+        worked = works
+    }
+
     /** It is in the middle of a picture. Emptiness hides the cursor for as long as that takes. */
     val isDrawing get() = !isShell && terminal.emulator?.isCursorEnabled == false
 
@@ -20,10 +33,26 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
 
     /** Says to Emptiness what a terminal says when its window is left. From then on it rings when it is done. */
     fun watch(looks: Boolean) {
-        val emulator = terminal.emulator
-        if (isShell || looks == watched || emulator == null || !terminal.isRunning) return
+        // Before it has given the terminal a title, it would not understand.
+        if (isShell || looks == watched || terminal.title == null || !terminal.isRunning) return
         watched = looks
         terminal.write(if (looks) "\u001b[I" else "\u001b[O")
+    }
+
+    /** Writes into the line. What that held, such as a message that `/undo` took back, makes place. */
+    fun write(text: String) {
+        if (!isShell) terminal.write(InputLine.CLEAR)
+        if ('\n' in text) terminal.emulator?.paste(text) else terminal.write(text)
+    }
+
+    /** Sends what is in the line, and files, named by where Debian has them. With nothing, it is the Enter key. */
+    fun send(files: List<String> = emptyList()) {
+        // As when a file is dropped on a terminal. Emptiness puts a picture itself into the message.
+        for (file in files) {
+            terminal.write(" ")
+            terminal.emulator?.paste("'$file'")
+        }
+        terminal.write("\r")
     }
 
     /**

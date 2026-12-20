@@ -36,7 +36,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private lateinit var message: EditText
     private lateinit var line: InputLine
     private lateinit var notice: TextView
-    private lateinit var pictures: Pictures
+    private lateinit var attachments: Attachments
+    private lateinit var signIn: View
     private lateinit var sidebar: Sidebar
     private val settings by lazy { getPreferences(MODE_PRIVATE) }
     private var service: SessionService? = null
@@ -46,6 +47,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private val font by lazy { resources.getFont(R.font.mono) }
     private var visible = false
     private var resetting = false
+
+    /** Another app has given something for a message, which a command line has no use for. */
+    private var isShared = false
 
     /** Shows a picture that does not become whole, as from an editor that hides the cursor. */
     private val showOutput = Runnable { showOutput() }
@@ -65,8 +69,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         keys = findViewById(R.id.keys)
         message = findViewById(R.id.message)
         notice = findViewById(R.id.notice)
-        pictures = Pictures(findViewById(R.id.pictures))
-        state?.getStringArray(PICTURE_NAMES)?.let(pictures::restore)
+        signIn = findViewById(R.id.sign_in)
+        attachments = Attachments(findViewById(R.id.attachments))
+        attachments.restore(state?.getStringArray(ATTACHED))
+        attachments.onBusy = { busy -> findViewById<View>(R.id.send).run { isEnabled = !busy; alpha = if (busy) 0.3f else 1f } }
         sidebar = Sidebar(findViewById(R.id.list), this)
         keepClearOfSystem(findViewById(R.id.content), findViewById(R.id.sidebar))
 
@@ -88,10 +94,17 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         onClick(R.id.begin) { service?.shown?.let { onNew(it.project) } }
         onClick(R.id.menu, ::showMenu)
         onClick(R.id.new_project) { askForProject() }
-        onClick(R.id.add_picture) { startActivityForResult(Pictures.pick(), PICTURES) }
+        onClick(R.id.sign_in, ::chooseProvider)
+        onClick(R.id.attach) { button ->
+            Popup(this).apply {
+                add(R.string.pictures) { startActivityForResult(Attachments.pickPictures(), PICK) }
+                add(R.string.files) { startActivityForResult(Attachments.pickFiles(), PICK) }
+            }.show(button)
+        }
         onClick(R.id.send) { send() }
         onClick(R.id.to_end) { scroll.returnToEnd() }
         scroll.onAway = { findViewById<View>(R.id.to_end).visibility = if (it) View.VISIBLE else View.GONE }
+        if (state == null) take(intent)
         bindService(Intent(this, SessionService::class.java), this, BIND_AUTO_CREATE)
         if (!settings.getBoolean(WELCOMED, false)) {
             settings.edit().putBoolean(WELCOMED, true).apply()
@@ -114,7 +127,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
-        state.putStringArray(PICTURE_NAMES, pictures.names())
+        state.putStringArray(ATTACHED, attachments.names())
     }
 
     override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -155,7 +168,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     override fun onStop() {
         visible = false
-        service?.viewer = null
+        // After an exit, the next screen can be there before this one is gone.
+        if (service?.viewer === this) service?.viewer = null
         super.onStop()
     }
 
@@ -164,11 +178,26 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         super.onDestroy()
     }
 
-    /** From a notification, with the terminal it is about. */
+    /** From a notification, with the terminal it is about, or from another app. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        take(intent)
         val wanted = intent.getStringExtra(SessionService.TERMINAL) ?: return
         service?.open?.find { it.terminal.mHandle == wanted }?.let(::show)
+    }
+
+    /** What another app shares waits beside the message. The person says what is to be done with it, and where. */
+    private fun take(shared: Intent) {
+        // From the list of recent apps, the same comes once more.
+        val isOld = shared.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (isOld || shared.action != Intent.ACTION_SEND && shared.action != Intent.ACTION_SEND_MULTIPLE) return
+        isShared = true
+        if (service != null) begin() // the command line would take it for a command
+        attachments.add(Attachments.given(shared))
+        val words = listOf(Intent.EXTRA_SUBJECT, Intent.EXTRA_TEXT).mapNotNull(shared::getCharSequenceExtra)
+        val text = listOf(message.text.trim()).plus(words).filter(CharSequence::isNotBlank).distinct().joinToString("\n")
+        message.setText(text)
+        message.setSelection(text.length)
     }
 
     /** Shows what was open last, or goes on with the last conversation. Before the first one, Debian has to be unpacked. */
@@ -177,9 +206,11 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         if (!service.debian.installed) return install(service.debian)
         notice.visibility = View.GONE
         Look.useColors(this, service.open)
+        val open = service.open.filter { !it.isEnding && !(isShared && it.isShell) }
+        isShared = false
         val last = service.projects.conversations().firstOrNull()
         show(
-            service.shown?.takeIf { it in service.open } ?: service.open.lastOrNull()
+            service.shown?.takeIf { it in open } ?: open.lastOrNull()
                 ?: service.openConversation(last?.project ?: Projects.FIRST, last),
         )
     }
@@ -192,9 +223,25 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         line.attach(open)
         findViewById<TextView>(R.id.project).text =
             if (open.isShell) getString(R.string.shell) + " · " + open.project else open.project
-        message.setHint(if (open.isShell) R.string.command else R.string.message)
-        findViewById<View>(R.id.add_picture).visibility = if (open.isShell) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.attach).visibility = if (open.isShell) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.attachments).visibility = if (open.isShell) View.GONE else View.VISIBLE
+        showSignIn()
     }
+
+    /** Until there is a sign-in. Without the button, one would have to know the command. */
+    private fun showSignIn() {
+        val open = service?.shown ?: return
+        val isWanted = !open.isShell && !open.asks && service?.projects?.isSignedIn == false
+        signIn.visibility = if (isWanted) View.VISIBLE else View.GONE
+    }
+
+    private fun chooseProvider(button: View) = Popup(this).apply {
+        // Written down when the app was built: each by what `/login` calls it, then by its name.
+        for (provider in assets.open("providers").bufferedReader().use { it.readLines() }) {
+            val (id, name) = provider.split(" ", limit = 2)
+            add(name) { service?.shown?.run { write("/login $id"); send() } }
+        }
+    }.show(button)
 
     private fun install(debian: Debian) {
         showNotice(getString(R.string.installing))
@@ -215,8 +262,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private fun send() {
         val open = service?.shown?.takeIf { it.terminal.isRunning } ?: return begin()
-        val folder = service!!.projects.path(open.project)
-        line.send(pictures.take().map { "$folder/images/${it.name}" })
+        val projects = service!!.projects
+        val files = if (open.isShell) emptyList() else attachments.moveTo(projects.folder(open.project))
+        line.send(files.map { projects.path(open.project) + "/" + it })
     }
 
     /** One of the keys above the field. Some are about what is being written there. */
@@ -237,8 +285,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     @Deprecated("The way that needs no library")
     override fun onActivityResult(request: Int, result: Int, answer: Intent?) {
-        val project = service?.shown?.project ?: return
-        if (request == PICTURES && answer != null) pictures.add(Pictures.picked(answer), service!!.projects.folder(project))
+        if (request == PICK && answer != null) attachments.add(Attachments.given(answer))
     }
 
     private fun showMenu(anchor: View) {
@@ -260,8 +307,15 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             add(R.string.permissions) { startActivity(Intent(this@MainActivity, Permissions::class.java)) }
             addLine()
             add(R.string.reset) { askToReset() }
-            add(R.string.end) { open.end() }
+            add(R.string.end_this) { open.end() }
+            add(R.string.exit) { if (service.open.any { it.works }) askToExit() else service.exit() }
         }.show(anchor)
+    }
+
+    private fun askToExit() {
+        AlertDialog.Builder(this).setTitle(R.string.exit_title).setMessage(R.string.exit_text)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.exit) { _, _ -> service?.exit() }.show()
     }
 
     /** What "More" leads to after a long press: the same menu. */
@@ -314,6 +368,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     override fun onEntryHeld(entry: Entry, row: View) {
         val service = service ?: return
         Popup(this).apply {
+            entry.conversation?.let { one -> add(R.string.rename) { askForName(one) } }
             entry.open?.let { open -> add(R.string.end) { open.end() } }
             // While it is open, Emptiness still writes to it.
             if (entry.open == null && entry.conversation != null) add(R.string.delete) { askToDelete(entry.conversation) }
@@ -329,13 +384,24 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             }.show()
     }
 
-    private fun askForProject() {
-        val view = layoutInflater.inflate(R.layout.new_project, null)
+    private fun askForProject() = ask(R.string.new_project, R.string.project_name, R.string.create) { name ->
+        service?.projects?.create(name)?.let(::onNew)
+    }
+
+    private fun askForName(conversation: Conversation) =
+        ask(R.string.rename, R.string.first_words, R.string.save, conversation.title) { name ->
+            service?.projects?.rename(conversation, name)
+            service?.let(sidebar::refresh)
+        }
+
+    private fun ask(title: Int, hint: Int, yes: Int, old: String = "", action: (String) -> Unit) {
+        val view = layoutInflater.inflate(R.layout.name, null)
         val name = view.findViewById<EditText>(R.id.name)
-        AlertDialog.Builder(this).setTitle(R.string.new_project).setView(view)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.create) { _, _ -> service?.projects?.create(name.text.toString())?.let(::onNew) }
-            .show()
+        name.setHint(hint)
+        name.setText(old)
+        name.selectAll()
+        AlertDialog.Builder(this).setTitle(title).setView(view).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(yes) { _, _ -> action(name.text.toString()) }.show()
         name.requestFocus()
     }
 
@@ -354,6 +420,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         terminal.removeCallbacks(showOutput)
         scroll.onOutput()
         line.onOutput()
+        showSignIn()
     }
 
     override fun onEnd(open: Open) {
@@ -413,8 +480,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         const val WELCOMED = "welcomed"
         const val TOLD = "told that it was stopped"
         const val TOLD_AGAIN = "told that it was stopped although it may go on"
-        const val PICTURES = 1
-        const val PICTURE_NAMES = "pictures"
+        const val PICK = 1
+        const val ATTACHED = "attached"
         const val PATIENCE_MS = 100L
 
         /** Long enough for a program to have seen a key, or the new size of the window. */

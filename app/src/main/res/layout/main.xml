@@ -96,6 +96,19 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+        <TextView
+            android:id="@+id/sign_in"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginVertical="8dp"
+            android:background="@drawable/done"
+            android:gravity="center"
+            android:text="@string/sign_in"
+            android:textColor="@color/paper"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
         <com.antinomylabs.emptiness.KeyRow
             android:id="@+id/keys"
             android:layout_width="match_parent"
@@ -107,9 +120,10 @@
             android:paddingHorizontal="12dp">
 
             <LinearLayout
-                android:id="@+id/pictures"
+                android:id="@+id/attachments"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical" />
         </HorizontalScrollView>
 
         <LinearLayout
@@ -118,12 +132,12 @@
             android:gravity="bottom">
 
             <ImageButton
-                android:id="@+id/add_picture"
+                android:id="@+id/attach"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/add_picture"
-                android:src="@drawable/picture" />
+                android:contentDescription="@string/attach"
+                android:src="@drawable/attach" />
 
             <EditText
                 android:id="@+id/message"

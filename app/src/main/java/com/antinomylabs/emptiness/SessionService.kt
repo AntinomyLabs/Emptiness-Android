@@ -1,9 +1,6 @@
 package com.antinomylabs.emptiness
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
+import android.app.ActivityManager
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -12,9 +9,12 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.os.Binder
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import com.termux.terminal.TerminalSession
 import java.io.File
+import kotlin.concurrent.thread
 
 /** Keeps the open terminals running while the person looks at something else, and calls them when one is done. */
 class SessionService : Service(), SessionClient {
@@ -51,9 +51,8 @@ class SessionService : Service(), SessionClient {
 
     val clock = Clock()
 
-    /** 1 and 2 are taken. */
-    private var nextNotification = 3
-    private val notifications by lazy { getSystemService(NotificationManager::class.java) }
+    private val notices by lazy { Notices(this) }
+    private val main = Handler(Looper.getMainLooper())
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
     private val awake by lazy {
@@ -68,16 +67,32 @@ class SessionService : Service(), SessionClient {
     override fun onBind(intent: Intent?) = Connection()
 
     override fun onCreate() {
-        val quiet = NotificationChannel(OPEN, getString(R.string.channel_session), NotificationManager.IMPORTANCE_LOW)
-        val loud = NotificationChannel(ANSWER, getString(R.string.channel_answers), NotificationManager.IMPORTANCE_DEFAULT)
-        notifications.createNotificationChannels(listOf(quiet, loud))
         connectivity.registerDefaultNetworkCallback(network)
         phone = Phone(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == END) terminals.forEach(Open::end)
+        when (intent?.action) {
+            EXIT -> exit()
+            REPLY -> reply(intent)
+        }
         return START_NOT_STICKY
+    }
+
+    /** Ends all that runs, and takes the app off the screen. What was said is kept. */
+    fun exit() {
+        terminals.toList().forEach(Open::end)
+        getSystemService(ActivityManager::class.java).appTasks.forEach { it.finishAndRemoveTask() }
+    }
+
+    /** What the person wrote into a notification. */
+    private fun reply(intent: Intent) {
+        val open = terminals.find { it.terminal.mHandle == intent.getStringExtra(TERMINAL) }
+        val words = Notices.words(intent)
+        if (open == null || open.asks) return tell(getString(R.string.not_sent, words), open)
+        open.write(words)
+        open.send()
+        notices.remove(open)
     }
 
     override fun onDestroy() {
@@ -101,7 +116,7 @@ class SessionService : Service(), SessionClient {
     private fun start(project: String, isShell: Boolean, command: List<String>): Open {
         if (terminals.isEmpty()) {
             startForegroundService(Intent(this, SessionService::class.java))
-            startForeground(1, openNotification())
+            startForeground(1, notices.open())
             debian.useNameServers(connectivity.getLinkProperties(connectivity.activeNetwork)?.dnsServers.orEmpty())
         }
         projects.create(project) // it may have been deleted
@@ -115,16 +130,20 @@ class SessionService : Service(), SessionClient {
         for (open in terminals) {
             val looks = viewer != null && open === shown
             open.watch(looks)
-            if (looks) notifications.cancel(open.terminal.mHandle, 2)
+            if (looks) notices.remove(open)
         }
     }
 
-    override fun onTitleChanged(session: TerminalSession) = stayAwake()
+    override fun onTitleChanged(session: TerminalSession) {
+        find(session)?.onTitle()
+        look()
+        stayAwake()
+    }
 
-    /** The phone may sleep when nothing is done. */
+    /** The phone may sleep when nothing is done, and the person has been told. */
     private fun stayAwake() {
         val works = terminals.any { it.works }
-        if (works) awake.acquire(LONGEST_WORK_MS) else awake.release()
+        awake.acquire(if (works) LONGEST_WORK_MS else TELLING_MS)
         clock.runs = works
     }
 
@@ -132,38 +151,32 @@ class SessionService : Service(), SessionClient {
 
     override fun onBell(session: TerminalSession) {
         val open = find(session) ?: return
-        if (open.isShell || viewer != null && open === shown) return
-        val answered = Notification.Builder(this, ANSWER).setAutoCancel(true)
-            .setContentTitle(getString(R.string.answered)).setContentText(open.project)
-        notifications.notify(session.mHandle, 2, build(answered, session.mHandle))
+        // The title comes after the bell, and says whether it is a question.
+        if (!open.isShell) main.postDelayed({ answer(open) }, TITLE_MS)
+    }
+
+    /** Calls the person, with what Emptiness has said. */
+    private fun answer(open: Open) {
+        val asks = open.asks
+        thread {
+            val id = open.conversation()
+            val name = projects.conversations().find { it.id == id }?.title.orEmpty().ifBlank { open.project }
+            // Some phones show both in one line, and that is to have room for the answer.
+            val title = if (name.length > LONGEST_TITLE) name.take(LONGEST_TITLE).trimEnd { it == ' ' || it.isHighSurrogate() } + "…" else name
+            val said = runCatching { id?.takeIf { !asks }?.let { projects.answer(it, open.began) } }.getOrNull()
+            val text = said ?: getString(if (asks) R.string.asks else R.string.answered)
+            main.post {
+                val isSeen = viewer != null && open === shown
+                if (!isSeen && open in terminals) notices.answer(open, title, text, canReply = said != null)
+            }
+        }
     }
 
     /** The terminal in which a program runs. */
     fun startedBy(program: Int) = terminals.find { it.holds(File("/proc/$program")) }
 
     /** Something a command wants the person to know. A tap leads to its terminal, or to `view`. */
-    fun tell(text: String, from: Open?, view: Intent? = null) {
-        val told = Notification.Builder(this, ANSWER).setAutoCancel(true).setContentTitle(from?.project)
-            .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
-        notifications.notify(nextNotification++, build(told, from?.terminal?.mHandle, view))
-    }
-
-    private fun openNotification(): Notification {
-        val end = Intent(this, SessionService::class.java).setAction(END)
-        val action = PendingIntent.getService(this, 0, end, PendingIntent.FLAG_IMMUTABLE)
-        return build(
-            Notification.Builder(this, OPEN).setContentTitle(getString(R.string.open))
-                .addAction(Notification.Action.Builder(null, getString(R.string.end_all), action).build()),
-        )
-    }
-
-    private fun build(notification: Notification.Builder, terminal: String? = null, view: Intent? = null): Notification {
-        val screen = view ?: Intent(this, MainActivity::class.java).putExtra(TERMINAL, terminal)
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        // A group of its own for each: in one that Android makes, a tap would not lead to the terminal.
-        return notification.setSmallIcon(R.drawable.circle).setGroup(terminal ?: OPEN)
-            .setContentIntent(PendingIntent.getActivity(this, terminal.hashCode(), screen, flags)).build()
-    }
+    fun tell(text: String, from: Open?, view: Intent? = null) = notices.tell(text, from, view)
 
     override fun onTextChanged(session: TerminalSession) {
         if (session === shown?.terminal) viewer?.onOutput()
@@ -172,6 +185,7 @@ class SessionService : Service(), SessionClient {
     override fun onSessionFinished(session: TerminalSession) {
         val open = find(session) ?: return
         terminals -= open
+        notices.remove(open)
         stayAwake()
         if (terminals.isEmpty()) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -191,9 +205,11 @@ class SessionService : Service(), SessionClient {
     companion object {
         /** The terminal to show, by its handle. */
         const val TERMINAL = "terminal"
-        private const val OPEN = "open"
-        private const val ANSWER = "answer"
-        private const val END = "end"
+        const val EXIT = "exit"
+        const val REPLY = "reply"
         private const val LONGEST_WORK_MS = 3 * 60 * 60 * 1000L
+        private const val TELLING_MS = 10_000L
+        private const val TITLE_MS = 300L
+        private const val LONGEST_TITLE = 16
     }
 }

@@ -12,6 +12,16 @@ git -C parts/agent fetch --quiet --depth 1 "$from" "${2:-main}"
 git -C parts/agent checkout --quiet --force --detach FETCH_HEAD
 ./check.sh parts/agent
 
+# Those one can sign in to, each by its command and by its name, for the list in the app.
+mkdir -p parts/assets
+core=parts/agent/crates/core/src
+awk -F '"' '/^const ID: &str = / { id = $2 } /fn name\(&self\)/ { getline; print id, $2 }' \
+    $core/provider/*.rs > parts/assets/providers
+[ "$(grep -c '^[a-z][a-z0-9-]* .' parts/assets/providers)" = "$(sed -n '/^pub fn all()/,/^}/p' $core/provider.rs | grep -c Arc::new)" ] || {
+    echo "agent.sh no longer finds the providers in $core/provider" >&2
+    exit 1
+}
+
 commit=$(git -C parts/agent rev-parse --short=7 HEAD)
 if [ "$commit" != "$(cat parts/agent-commit 2> /dev/null)" ]; then
     docker run --rm --cpus "${CPUS:-0}" -v "$PWD/parts/agent":/src:ro -v "$PWD/parts":/out \
