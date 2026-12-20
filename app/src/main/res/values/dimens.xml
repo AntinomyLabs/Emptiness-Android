@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Where the first column of the terminal begins. Signs and icons begin there too. -->
+    <dimen name="edge">8dp</dimen>
+    <!-- Two of its characters at the usual size, which are half as wide as high. Words begin after them. -->
+    <dimen name="indent">14sp</dimen>
+    <!-- The usual size of the terminal, and the only one around it. Dialogs are the phone's, and have theirs. -->
+    <dimen name="text">14sp</dimen>
+    <dimen name="dialog_text">16sp</dimen>
+    <!-- As thick as the lines that the terminal draws. -->
+    <dimen name="line">1dp</dimen>
+</resources>

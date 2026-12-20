@@ -19,7 +19,8 @@ import kotlin.concurrent.thread
 /** Keeps the open terminals running while the person looks at something else, and calls them when one is done. */
 class SessionService : Service(), SessionClient {
     interface Viewer {
-        fun onOutput()
+        fun sees(open: Open): Boolean
+        fun onOutput(open: Open)
         fun onEnd(open: Open)
     }
 
@@ -42,12 +43,11 @@ class SessionService : Service(), SessionClient {
             look()
         }
 
-    /** The terminal on the screen. */
+    /** What is open on the screen: a conversation, or a command line that has it for itself. */
     var shown: Open? = null
-        set(value) {
-            field = value
-            look()
-        }
+
+    /** The command line below the conversation. */
+    var beside: Open? = null
 
     val clock = Clock()
 
@@ -126,9 +126,12 @@ class SessionService : Service(), SessionClient {
         return Open(project, isShell, start, filesDir, this).also(terminals::add)
     }
 
-    private fun look() {
+    private fun isSeen(open: Open) = viewer?.sees(open) == true
+
+    /** Something else is on the screen now. */
+    fun look() {
         for (open in terminals) {
-            val looks = viewer != null && open === shown
+            val looks = isSeen(open)
             open.watch(looks)
             if (looks) notices.remove(open)
         }
@@ -166,8 +169,7 @@ class SessionService : Service(), SessionClient {
             val said = runCatching { id?.takeIf { !asks }?.let { projects.answer(it, open.began) } }.getOrNull()
             val text = said ?: getString(if (asks) R.string.asks else R.string.answered)
             main.post {
-                val isSeen = viewer != null && open === shown
-                if (!isSeen && open in terminals) notices.answer(open, title, text, canReply = said != null)
+                if (!isSeen(open) && open in terminals) notices.answer(open, title, text, canReply = said != null)
             }
         }
     }
@@ -179,7 +181,7 @@ class SessionService : Service(), SessionClient {
     fun tell(text: String, from: Open?, view: Intent? = null) = notices.tell(text, from, view)
 
     override fun onTextChanged(session: TerminalSession) {
-        if (session === shown?.terminal) viewer?.onOutput()
+        find(session)?.takeIf(::isSeen)?.let { viewer?.onOutput(it) }
     }
 
     override fun onSessionFinished(session: TerminalSession) {

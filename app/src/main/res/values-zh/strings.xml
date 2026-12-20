@@ -69,4 +69,16 @@
     <string name="not_sent">没有发出去：%s</string>
     <string name="sign_in">登录</string>
     <string name="key">把密钥粘贴到这里，再点发送</string>
+    <string name="quote">发给对话</string>
+    <string name="whole">全屏</string>
+    <string name="half">分屏</string>
+    <string name="close">关闭</string>
+    <string name="is_open">已打开</string>
+    <string name="works">正在干活</string>
+    <string name="on">开</string>
+    <string name="off">关</string>
+    <string name="left">左</string>
+    <string name="up">上</string>
+    <string name="down">下</string>
+    <string name="right">右</string>
 </resources>

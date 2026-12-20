@@ -2,10 +2,5 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Selected when it is allowed: nothing is left to do. -->
     <item android:drawable="@android:color/transparent" android:state_selected="true" />
-    <item>
-        <shape>
-            <solid android:color="@color/chosen" />
-            <corners android:radius="8dp" />
-        </shape>
-    </item>
+    <item android:drawable="@color/block" />
 </selector>

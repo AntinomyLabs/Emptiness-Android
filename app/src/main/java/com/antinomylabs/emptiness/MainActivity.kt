@@ -21,19 +21,26 @@ import android.view.WindowInsets
 import android.view.WindowInsets.Type
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.drawerlayout.widget.DrawerLayout
 import com.termux.terminal.TerminalSession
-import com.termux.view.TerminalView
 import kotlin.concurrent.thread
 
-/** The terminal, a row of keys, and below them the phone's own way to write a message. The projects are at the side. */
+/**
+ * A conversation, the command line of its project below it, a row of keys, and the phone's own way to write to one of the
+ * two. The projects are at the side.
+ */
 class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sidebar.Actions {
     private lateinit var root: DrawerLayout
-    private lateinit var scroll: ScrollArea
-    private lateinit var terminal: TerminalView
+    private lateinit var split: Split
+    private lateinit var upper: Pane
+    private lateinit var lower: Pane
+
+    /** The one that the field and the keys are for. */
+    private lateinit var active: Pane
     private lateinit var keys: KeyRow
-    private lateinit var message: EditText
+    private lateinit var message: Field
     private lateinit var line: InputLine
     private lateinit var notice: TextView
     private lateinit var attachments: Attachments
@@ -51,9 +58,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     /** Another app has given something for a message, which a command line has no use for. */
     private var isShared = false
 
-    /** Shows a picture that does not become whole, as from an editor that hides the cursor. */
-    private val showOutput = Runnable { showOutput() }
-    private var waits = false
+    /** How much of the screen the command line had before the screen was built anew. */
+    private var oldShare = 0f
+    private var wasLower = false
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -64,8 +71,6 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         super.onCreate(state)
         setContentView(R.layout.main)
         root = findViewById(R.id.root)
-        scroll = findViewById(R.id.scroll)
-        terminal = findViewById(R.id.terminal)
         keys = findViewById(R.id.keys)
         message = findViewById(R.id.message)
         notice = findViewById(R.id.notice)
@@ -76,21 +81,41 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         sidebar = Sidebar(findViewById(R.id.list), this)
         keepClearOfSystem(findViewById(R.id.content), findViewById(R.id.sidebar))
 
-        line = InputLine(scroll, terminal, findViewById(R.id.cover), message)
-        terminal.setTerminalViewClient(Touch())
+        upper = Pane(findViewById(R.id.upper)) {
+            line.onOutput()
+            showSignIn()
+        }
+        lower = Pane(findViewById(R.id.lower))
+        active = upper
+        line = InputLine(upper.scroll, upper.terminal, upper.view.findViewById(R.id.cover), message)
+        for (pane in listOf(upper, lower)) {
+            pane.terminal.setTerminalViewClient(Touch(pane))
+            pane.scroll.onTap = { write(pane) }
+            registerForContextMenu(pane.terminal)
+        }
         useTextSize(settings.getFloat(TEXT_SIZE, sp(14f)))
-        terminal.setTypeface(font)
-        registerForContextMenu(terminal)
-        val clean = Runnable { service?.shown?.cleanOpening() }
-        terminal.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            terminal.removeCallbacks(clean)
-            if (bottom - top != oldBottom - oldTop) terminal.postDelayed(clean, ANSWER_MS)
+        val clean = Runnable { upper.open?.cleanOpening() }
+        upper.terminal.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            view.removeCallbacks(clean)
+            if (bottom - top != oldBottom - oldTop) view.postDelayed(clean, ANSWER_MS)
         }
         keys.onKey = ::press
         // The next key is for the terminal, not for the message.
-        keys.onControl = { if (it) terminal.requestFocus() }
+        keys.onControl = { if (it) active.terminal.requestFocus() }
+
+        split = findViewById(R.id.split)
+        split.onShare = ::onShare
+        message.setText(state?.getString(WRITING))
+        oldShare = state?.getFloat(SHARE) ?: 0f
+        wasLower = state?.getBoolean(LOWER) == true
+        onClick(R.id.bar) { activate(if (active === lower && !split.isWhole) upper else lower) }
+        onClick(R.id.beside) { if (split.isOpen) split.share = 0f else openShell(split.usual) }
+        onClick(R.id.close) { split.share = 0f }
+        onClick(R.id.whole) { split.share = if (split.isWhole) split.usual else 1f }
+        onClick(R.id.quote) { quote() }
 
         onClick(R.id.open_sidebar) { openSidebar() }
+        onClick(R.id.project) { openSidebar() }
         onClick(R.id.begin) { service?.shown?.let { onNew(it.project) } }
         onClick(R.id.menu, ::showMenu)
         onClick(R.id.new_project) { askForProject() }
@@ -102,8 +127,6 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             }.show(button)
         }
         onClick(R.id.send) { send() }
-        onClick(R.id.to_end) { scroll.returnToEnd() }
-        scroll.onAway = { findViewById<View>(R.id.to_end).visibility = if (it) View.VISIBLE else View.GONE }
         if (state == null) take(intent)
         bindService(Intent(this, SessionService::class.java), this, BIND_AUTO_CREATE)
         if (!settings.getBoolean(WELCOMED, false)) {
@@ -114,7 +137,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private fun useTextSize(size: Float) {
         textSize = size
-        scroll.useFont(font, size.toInt())
+        listOf(upper, lower).forEach { it.scroll.useFont(font, size.toInt()) }
+        message.useTextSize(size)
     }
 
     private fun onClick(id: Int, action: (View) -> Unit) = findViewById<View>(id).setOnClickListener(action)
@@ -128,6 +152,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
         state.putStringArray(ATTACHED, attachments.names())
+        state.putFloat(SHARE, split.share)
+        // While the terminals go on, each has what was being written for it.
+        if (!isChangingConfigurations && !line.isSecret) state.putString(WRITING, message.text.toString())
+        state.putBoolean(LOWER, active === lower)
     }
 
     override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -145,7 +173,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         super.onStart()
         visible = true
         service?.viewer = this
-        scroll.onOutput()
+        listOf(upper, lower).forEach { it.scroll.onOutput() }
         tellStopped()
     }
 
@@ -168,6 +196,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     override fun onStop() {
         visible = false
+        if (isChangingConfigurations) line.keep()
         // After an exit, the next screen can be there before this one is gone.
         if (service?.viewer === this) service?.viewer = null
         super.onStop()
@@ -206,31 +235,87 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         if (!service.debian.installed) return install(service.debian)
         notice.visibility = View.GONE
         Look.useColors(this, service.open)
-        val open = service.open.filter { !it.isEnding && !(isShared && it.isShell) }
+        val shell = service.beside.takeIf { oldShare > 0 || split.isOpen }
+        val open = service.open.filter { !it.isEnding && it !== shell && !(isShared && it.isShell) }
         isShared = false
-        val last = service.projects.conversations().firstOrNull()
         show(
             service.shown?.takeIf { it in open } ?: open.lastOrNull()
-                ?: service.openConversation(last?.project ?: Projects.FIRST, last),
+                ?: service.projects.conversations().firstOrNull().let { service.openConversation(it?.project ?: Projects.FIRST, it) },
         )
+        // The screen was built anew, as when it becomes dark.
+        if (oldShare > 0 && shell in service.open) {
+            openShell(oldShare)
+            if (!wasLower) activate(upper)
+        }
+        oldShare = 0f
     }
 
     private fun show(open: Open) {
         root.closeDrawers()
-        scroll.toEnd()
-        terminal.attachSession(open.terminal)
+        // It cannot be in two places.
+        if (open === lower.open || open.isShell) split.share = 0f
+        upper.show(open)
         service?.shown = open
-        line.attach(open)
         findViewById<TextView>(R.id.project).text =
             if (open.isShell) getString(R.string.shell) + " · " + open.project else open.project
-        findViewById<View>(R.id.attach).visibility = if (open.isShell) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.beside).visibility = if (open.isShell) View.GONE else View.VISIBLE
+        if (split.isWhole) split.share = split.usual
+        if (split.isOpen && lower.open?.project != open.project) openShell(split.share)
+        activate(upper)
+    }
+
+    /** The command line of the same project, below the conversation. */
+    private fun openShell(share: Float) {
+        val service = service ?: return
+        val shell = service.openShell(upper.open?.project ?: return)
+        root.closeDrawers()
+        service.beside = shell
+        lower.show(shell)
+        split.share = share
+        activate(lower)
+    }
+
+    private fun onShare() {
+        if (!split.isOpen) {
+            lower.leave()
+            service?.beside = null
+        }
+        findViewById<ImageButton>(R.id.whole).run {
+            setImageResource(if (split.isWhole) R.drawable.half else R.drawable.whole)
+            contentDescription = getString(if (split.isWhole) R.string.half else R.string.whole)
+        }
+        if (!split.isOpen) activate(upper) else if (split.isWhole) activate(lower)
+        service?.look()
+    }
+
+    /** The field and the keys are for this one from now on. */
+    private fun activate(pane: Pane) {
+        val open = pane.open ?: return
+        if (active.terminal.isFocused) pane.terminal.requestFocus()
+        active = pane
+        split.isLowerActive = pane === lower
+        line.attach(open, upper.open)
+        findViewById<TextView>(R.id.bar_title).setTextColor(getColor(if (pane === lower) R.color.ink else R.color.mute))
+        findViewById<View>(R.id.attach).visibility = if (open.isShell) View.GONE else View.VISIBLE
         findViewById<View>(R.id.attachments).visibility = if (open.isShell) View.GONE else View.VISIBLE
         showSignIn()
+        service?.look()
+    }
+
+    /** What the command line shows goes into the message, so that the person can ask about it. */
+    private fun quote() {
+        val text = lower.text()
+        if (text.isEmpty()) return
+        if (split.isWhole) split.share = split.usual
+        activate(upper)
+        if (message.text.isNotBlank()) message.append("\n")
+        message.append("```\n$text\n```\n")
+        message.requestFocus()
     }
 
     /** Until there is a sign-in. Without the button, one would have to know the command. */
     private fun showSignIn() {
-        val open = service?.shown ?: return
+        val open = active.open ?: return
         val isWanted = !open.isShell && !open.asks && service?.projects?.isSignedIn == false
         signIn.visibility = if (isWanted) View.VISIBLE else View.GONE
     }
@@ -239,7 +324,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         // Written down when the app was built: each by what `/login` calls it, then by its name.
         for (provider in assets.open("providers").bufferedReader().use { it.readLines() }) {
             val (id, name) = provider.split(" ", limit = 2)
-            add(name) { service?.shown?.run { write("/login $id"); send() } }
+            add(name) { upper.open?.run { write("/login $id"); send() } }
         }
     }.show(button)
 
@@ -261,7 +346,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     }
 
     private fun send() {
-        val open = service?.shown?.takeIf { it.terminal.isRunning } ?: return begin()
+        val open = active.open?.takeIf { it.terminal.isRunning } ?: return begin()
         val projects = service!!.projects
         val files = if (open.isShell) emptyList() else attachments.moveTo(projects.folder(open.project))
         line.send(files.map { projects.path(open.project) + "/" + it })
@@ -269,16 +354,16 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     /** One of the keys above the field. Some are about what is being written there. */
     private fun press(code: Int) {
-        scroll.toEnd()
-        val writes = message.hasFocus() && service?.shown?.isShell == false
+        active.scroll.toEnd()
+        val writes = message.hasFocus() && active.open?.isShell == false
         when {
             code == KeyEvent.KEYCODE_SLASH && writes -> message.text.insert(message.selectionStart, "/")
-            code == KeyEvent.KEYCODE_SLASH -> service?.shown?.terminal?.write("/")
+            code == KeyEvent.KEYCODE_SLASH -> active.open?.terminal?.write("/")
             code in SIDEWAYS && writes && message.text.isNotEmpty() -> message.dispatchKeyEvent(KeyEvent(0, code))
             code == KeyEvent.KEYCODE_ESCAPE && line.isCommand -> message.text.clear()
             else -> {
                 if (code == KeyEvent.KEYCODE_TAB) line.complete()
-                terminal.handleKeyCode(code, 0)
+                active.terminal.handleKeyCode(code, 0)
             }
         }
     }
@@ -290,7 +375,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private fun showMenu(anchor: View) {
         val service = service ?: return
-        val open = service.shown ?: return
+        val open = active.open ?: return
         Popup(this).apply {
             // Without the line breaks of the narrow screen, and as the model wrote it.
             if (!open.isShell) add(R.string.copy_answer) { open.terminal.write(InputLine.CLEAR + "/copy\r") }
@@ -319,8 +404,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     }
 
     /** What "More" leads to after a long press: the same menu. */
-    override fun onCreateContextMenu(menu: ContextMenu, view: View, about: ContextMenu.ContextMenuInfo?) =
+    override fun onCreateContextMenu(menu: ContextMenu, view: View, about: ContextMenu.ContextMenuInfo?) {
+        activate(if (view === lower.terminal) lower else upper)
         showMenu(findViewById(R.id.menu))
+    }
 
     private fun askToReset() {
         AlertDialog.Builder(this).setTitle(R.string.reset).setMessage(R.string.reset_text)
@@ -362,7 +449,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     }
 
     override fun onShell(project: String) {
-        service?.let { show(it.openShell(project)) }
+        val isHere = upper.open?.let { !it.isShell && it.project == project } == true
+        if (isHere) openShell(1f) else service?.let { show(it.openShell(project)) }
     }
 
     override fun onEntryHeld(entry: Entry, row: View) {
@@ -405,23 +493,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         name.requestFocus()
     }
 
-    /** A picture arrives in several pieces. It is shown when it is whole, or the cursor would flicker. */
-    override fun onOutput() {
-        if (service?.shown?.isDrawing != true) {
-            showOutput()
-        } else if (!waits) {
-            waits = true
-            terminal.postDelayed(showOutput, PATIENCE_MS)
-        }
-    }
+    override fun sees(open: Open) = open === upper.open && split.showsUpper || open === lower.open && split.showsLower
 
-    private fun showOutput() {
-        waits = false
-        terminal.removeCallbacks(showOutput)
-        scroll.onOutput()
-        line.onOutput()
-        showSignIn()
-    }
+    override fun onOutput(open: Open) = (if (open === lower.open) lower else upper).onOutput()
 
     override fun onEnd(open: Open) {
         val service = service ?: return
@@ -430,6 +504,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             return
         }
         if (root.isDrawerOpen(Gravity.START)) sidebar.refresh(service)
+        if (open === lower.open) split.share = 0f
         if (open !== service.shown) return
         when {
             // When something went wrong, the screen says what, and sending starts it again.
@@ -439,7 +514,15 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }
     }
 
-    private inner class Touch : ViewClient {
+    /** A tap is for writing. That is done in the terminal itself where it asks for something, as after Ctrl+R. */
+    private fun write(pane: Pane) {
+        activate(pane)
+        val place = if (pane === upper && line.isCovered) message else pane.terminal
+        place.requestFocus()
+        getSystemService(InputMethodManager::class.java).showSoftInput(place, 0)
+    }
+
+    private inner class Touch(private val pane: Pane) : ViewClient {
         override fun onScale(scale: Float): Float {
             if (scale in 0.9f..1.1f) return scale
             useTextSize((textSize * if (scale > 1) 1.1f else 1 / 1.1f).coerceIn(sp(7f), sp(32f)))
@@ -447,21 +530,16 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             return 1f
         }
 
-        /** A tap is for writing. That is done in the terminal itself where it asks for something, as after Ctrl+R. */
-        override fun onSingleTapUp(e: MotionEvent?) {
-            val place = if (line.isCovered) message else terminal
-            place.requestFocus()
-            getSystemService(InputMethodManager::class.java).showSoftInput(place, 0)
-        }
+        override fun onSingleTapUp(e: MotionEvent?) = write(pane)
 
         /** Whoever writes wants to see where. */
         override fun onKeyDown(keyCode: Int, e: KeyEvent?, session: TerminalSession?): Boolean {
-            if (e?.isSystem == false) scroll.toEnd() // not for the volume
+            if (e?.isSystem == false) pane.scroll.toEnd() // not for the volume
             return false
         }
 
         override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean {
-            scroll.toEnd()
+            pane.scroll.toEnd()
             return false
         }
 
@@ -469,7 +547,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             if (!it) return@also
             keys.control = false
             // Back to the message, unless the key has led to a question.
-            terminal.postDelayed({ if (line.isCovered) message.requestFocus() }, ANSWER_MS)
+            pane.terminal.postDelayed({ if (pane === upper && line.isCovered) message.requestFocus() }, ANSWER_MS)
         }
     }
 
@@ -482,7 +560,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         const val TOLD_AGAIN = "told that it was stopped although it may go on"
         const val PICK = 1
         const val ATTACHED = "attached"
-        const val PATIENCE_MS = 100L
+        const val WRITING = "writing"
+        const val SHARE = "share"
+        const val LOWER = "lower"
 
         /** Long enough for a program to have seen a key, or the new size of the window. */
         const val ANSWER_MS = 200L

@@ -78,12 +78,22 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
             entry.open?.isShell == true -> words.getString(R.string.shell)
             else -> entry.conversation?.title.orEmpty().ifBlank { words.getString(R.string.new_conversation) }
         }
-        view.findViewById<TextView>(R.id.used).text = when {
-            entry.open != null -> "●"
-            else -> entry.conversation?.let { DateUtils.getRelativeTimeSpanString(it.used, System.currentTimeMillis(), 0L, DateUtils.FORMAT_ABBREV_RELATIVE) }
+        val (sign, meaning) = sign(entry.open)
+        view.findViewById<TextView>(R.id.sign).text = sign
+        view.findViewById<TextView>(R.id.sign).contentDescription = meaning?.let(words::getString)
+        view.findViewById<TextView>(R.id.used).text = entry.conversation?.takeIf { entry.open == null }?.let {
+            DateUtils.getRelativeTimeSpanString(it.used, System.currentTimeMillis(), 0L, DateUtils.FORMAT_ABBREV_RELATIVE)
         }
         view.isActivated = entry.open != null && entry.open === shown
         view.setOnClickListener { actions.onEntry(entry) }
         view.setOnLongClickListener { actions.onEntryHeld(entry, view); true }
+    }
+
+    /** Those that Emptiness has in the title of the terminal, and a ring when it is only open. */
+    private fun sign(open: Open?) = when {
+        open == null -> "" to null
+        open.asks -> "?" to R.string.asks
+        open.works -> "●" to R.string.works
+        else -> "○" to R.string.is_open
     }
 }

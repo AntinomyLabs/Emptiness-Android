@@ -15,6 +15,9 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     /** It waits for the answer to a question. */
     val asks get() = !isShell && terminal.title?.startsWith("?") == true
 
+    /** What the person was writing when they went to another terminal. */
+    var draft = ""
+
     /** When the last work began, or that which goes on. */
     var began = 0L
         private set

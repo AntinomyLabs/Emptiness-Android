@@ -2,10 +2,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
+    android:background="@drawable/press"
     android:gravity="center_vertical"
-    android:paddingHorizontal="24dp"
-    android:paddingVertical="16dp">
+    android:paddingHorizontal="@dimen/edge"
+    android:paddingVertical="12dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -16,29 +16,24 @@
 
         <TextView
             android:id="@+id/title"
+            style="@style/Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/ink"
-            android:textSize="16sp" />
+            android:paddingStart="@dimen/indent" />
 
         <TextView
             android:id="@+id/about"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:lineSpacingMultiplier="1.15"
-            android:paddingTop="4dp"
-            android:textColor="@color/mute"
-            android:textSize="14sp" />
+            style="@style/About" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/button"
+        style="@style/Text"
         android:layout_width="wrap_content"
         android:layout_height="36dp"
         android:background="@drawable/allow"
         android:gravity="center"
         android:minWidth="64dp"
         android:paddingHorizontal="12dp"
-        android:textColor="@color/allow"
-        android:textSize="14sp" />
+        android:textColor="@color/allow" />
 </LinearLayout>

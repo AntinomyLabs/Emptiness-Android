@@ -71,4 +71,16 @@
     <string name="not_sent">This was not sent: %s</string>
     <string name="sign_in">Sign in</string>
     <string name="key">Paste the key here, then send</string>
+    <string name="quote">Ask about it</string>
+    <string name="whole">Full screen</string>
+    <string name="half">Split screen</string>
+    <string name="close">Close</string>
+    <string name="is_open">Open</string>
+    <string name="works">At work</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="left">Left</string>
+    <string name="up">Up</string>
+    <string name="down">Down</string>
+    <string name="right">Right</string>
 </resources>

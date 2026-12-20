@@ -2,8 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="16dp"
-    android:paddingTop="8dp">
+    android:paddingStart="@dimen/edge">
 
     <TextView
         android:id="@+id/name"
@@ -13,17 +12,15 @@
         android:background="@null"
         android:textStyle="bold" />
 
-    <TextView
+    <ImageButton
         android:id="@+id/shell"
         style="@style/Sign"
         android:contentDescription="@string/shell"
-        android:text=">_"
-        android:textSize="14sp"
-        android:typeface="monospace" />
+        android:src="@drawable/shell" />
 
-    <TextView
+    <ImageButton
         android:id="@+id/add"
         style="@style/Sign"
         android:contentDescription="@string/new_conversation"
-        android:text="＋" />
+        android:src="@drawable/plus" />
 </LinearLayout>

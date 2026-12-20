@@ -7,36 +7,71 @@
         <item name="android:windowLightStatusBar">@bool/light</item>
         <item name="android:windowLightNavigationBar">@bool/light</item>
         <item name="android:colorAccent">@color/ink</item>
+        <item name="android:textColorHighlight">@color/rule</item>
+        <item name="android:fontFamily">@font/mono</item>
         <item name="android:alertDialogTheme">@style/Dialog</item>
     </style>
 
     <!-- Without it, the phone gives dialogs the colours of its wallpaper. -->
     <style name="Dialog" parent="SystemDialog">
         <item name="android:windowBackground">@drawable/dialog</item>
+        <item name="android:windowTitleStyle">@style/DialogTitle</item>
         <item name="android:colorAccent">@color/ink</item>
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:textColorSecondary">@color/mute</item>
+        <item name="android:textColorHighlight">@color/rule</item>
+        <item name="android:fontFamily">@font/mono</item>
     </style>
 
     <style name="SystemDialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
 
-    <!-- A button that is one character. -->
+    <style name="DialogTitle" parent="Text">
+        <item name="android:textSize">@dimen/dialog_text</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Everything the app writes is in the font of the terminal. -->
+    <style name="Text">
+        <item name="android:fontFamily">@font/mono</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">@dimen/text</item>
+    </style>
+
+    <!-- What explains the words above it. -->
+    <style name="About" parent="Text">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:lineSpacingMultiplier">1.1</item>
+        <item name="android:paddingStart">@dimen/indent</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:textColor">@color/mute</item>
+    </style>
+
+    <!-- A button that is an icon. Those that are always there are as quiet as the labels in the terminal. -->
     <style name="Sign">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
-        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">20sp</item>
+        <item name="android:background">@drawable/press</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/mute</item>
     </style>
 
-    <style name="Row">
+    <!-- The one thing to do next. -->
+    <style name="Button" parent="Text">
+        <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">48dp</item>
-        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:layout_marginHorizontal">@dimen/edge</item>
+        <item name="android:background">@drawable/button</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/paper</item>
+    </style>
+
+    <style name="Row" parent="Text">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/press</item>
         <item name="android:ellipsize">end</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:maxLines">1</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">15sp</item>
     </style>
 </resources>

@@ -3,16 +3,15 @@
     style="@style/Row"
     android:layout_width="match_parent"
     android:minWidth="144dp"
-    android:paddingStart="16dp"
-    android:paddingEnd="8dp">
+    android:paddingStart="@dimen/indent"
+    android:paddingEnd="6dp">
 
     <TextView
         android:id="@+id/title"
+        style="@style/Text"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:maxLines="1"
-        android:paddingEnd="24dp"
-        android:textColor="@color/ink"
-        android:textSize="15sp" />
+        android:paddingEnd="24dp" />
 </LinearLayout>

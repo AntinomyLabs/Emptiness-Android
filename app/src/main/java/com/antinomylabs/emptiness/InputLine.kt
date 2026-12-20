@@ -20,9 +20,12 @@ class InputLine(
     private val cover: View,
     private val field: EditText,
 ) {
-    /** The terminal that is shown. */
+    /** The terminal the field writes to. */
     var open: Open? = null
         private set
+
+    /** The one above, whose line is covered, also while the field writes to the command line below it. */
+    private var above: Open? = null
 
     /** What the line has from the field: a command that is being written, so that Emptiness shows those that fit. */
     private var copied = ""
@@ -31,7 +34,8 @@ class InputLine(
     private var completes = false
 
     /** Emptiness asks for a key. */
-    private var isSecret = false
+    var isSecret = false
+        private set
     private val usualType = field.inputType
 
     val isCommand get() = copied.isNotEmpty()
@@ -46,16 +50,28 @@ class InputLine(
         terminal.viewTreeObserver.addOnPreDrawListener { place(); true }
     }
 
-    fun attach(other: Open) {
-        if (other === open) return
-        // A message goes along, as the files above it do. Nothing else is of use in another terminal.
-        val isMessage = !isCommand && !isSecret && open?.isShell == false && !other.isShell
-        if (open != null && !isMessage) field.text.clear()
+    fun attach(other: Open, above: Open?) {
+        this.above = above
+        val old = open
+        if (other === old) return
+        // A message goes along to another conversation, as the files above it do. For a command line it waits.
+        val isText = !isCommand && !isSecret
+        if (old != null && (!isText || old.isShell != other.isShell)) {
+            old.draft = if (isText) field.text.toString() else ""
+            field.text.clear()
+        }
         copied = ""
         open = other
         hide(false)
         field.setHint(if (other.isShell) R.string.command else R.string.message)
+        field.append(other.draft)
+        other.draft = ""
         copy()
+    }
+
+    /** Before the screen is built anew: what is being written belongs to its terminal, not to the field. */
+    fun keep() {
+        if (!isCommand && !isSecret) open?.draft = field.text.toString()
     }
 
     /** Sends what is in the field, and files, named by where Debian has them. */
@@ -76,6 +92,7 @@ class InputLine(
     }
 
     fun onOutput() {
+        if (open !== above) return
         hide(text()?.startsWith(KEY) == true)
         val line = line() ?: return
         if (!completes || line == copied || !line.startsWith("/")) return
@@ -112,7 +129,7 @@ class InputLine(
 
     /** The row with the cursor, if that is the line. */
     private fun text(): String? {
-        val emulator = open?.takeIf { !it.isShell }?.terminal?.emulator ?: return null
+        val emulator = above?.takeIf { !it.isShell }?.terminal?.emulator ?: return null
         val row = emulator.screen.getSelectedText(0, emulator.cursorRow, emulator.mColumns, emulator.cursorRow)
         return if (row.startsWith(PROMPT)) row.removePrefix(PROMPT) else null
     }
@@ -121,14 +138,15 @@ class InputLine(
     private fun line(): String? {
         val text = text() ?: return null
         if (EMPTY.any(text::startsWith)) return ""
-        val length = open!!.terminal.emulator.cursorCol - PROMPT.length
+        val length = above!!.terminal.emulator.cursorCol - PROMPT.length
         return text.padEnd(length).take(length)
     }
 
     /** Before every picture, because the line moves with whatever is above it. */
     private fun place() {
-        if (open?.isDrawing == true) return
+        if (above?.isDrawing == true) return
         val line = line()
+        val copied = if (open === above) copied else ""
         val covers = line != null && (line.isEmpty() && copied.isEmpty() || line == copied)
         cover.visibility = if (covers) View.VISIBLE else View.INVISIBLE
         if (!covers) return

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The list at the side. In the dark only the line shows where it ends. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/rule" />
+    <item android:drawable="@color/paper" android:end="@dimen/line" />
+</layer-list>

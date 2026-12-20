@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.antinomylabs.emptiness.ScrollArea
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="@dimen/edge">
+
+        <com.termux.view.TerminalView
+            android:id="@+id/terminal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:focusableInTouchMode="true" />
+
+        <!-- Over the input line of Emptiness, while the field below takes its place. -->
+        <View
+            android:id="@+id/cover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/paper"
+            android:visibility="invisible" />
+    </com.antinomylabs.emptiness.ScrollArea>
+
+    <ImageButton
+        android:id="@+id/to_end"
+        style="@style/Sign"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginHorizontal="@dimen/edge"
+        android:background="@drawable/panel"
+        android:contentDescription="@string/to_end"
+        android:src="@drawable/down"
+        android:visibility="gone" />
+</FrameLayout>

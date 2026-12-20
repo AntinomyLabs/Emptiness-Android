@@ -28,11 +28,13 @@ relies Open.kt '?25l' # no cursor while it draws
 relies Projects.kt 'join("sessions")'
 relies Projects.kt 'join("trace")'
 relies Projects.kt '"transcript.json"'
+relies Projects.kt 'if i == 0 { b"\n" } else { b",\n" }' # a line for each message
 relies Projects.kt '.state/meta.json'
 relies Projects.kt 'join("auth.json")'
 relies SessionService.kt 'write_all(b"\x07")' # it rings when it is done
 relies MainActivity.kt '"/login" => match find_provider(host, rest)' # a provider can follow the command
 relies Debian.kt '"EMPTINESS_THEME"'
+relies Debian.kt '"EMPTINESS_MOTION"'
 relies Debian.kt 'files.git'
 relies Look.kt '"COLORTERM"'
 

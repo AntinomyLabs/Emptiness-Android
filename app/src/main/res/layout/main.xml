@@ -15,33 +15,45 @@
             android:layout_height="48dp"
             android:gravity="center_vertical">
 
-            <TextView
+            <!-- The icon begins in the first column, and the name in the fifth. -->
+            <ImageButton
                 android:id="@+id/open_sidebar"
                 style="@style/Sign"
                 android:contentDescription="@string/conversations"
-                android:text="☰" />
+                android:paddingEnd="14dp"
+                android:src="@drawable/list" />
 
             <TextView
                 android:id="@+id/project"
+                style="@style/Row"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_marginStart="-12dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/ink"
-                android:textSize="16sp" />
+                android:background="@null"
+                android:textStyle="bold" />
 
-            <TextView
+            <ImageButton
+                android:id="@+id/beside"
+                style="@style/Sign"
+                android:contentDescription="@string/shell"
+                android:paddingStart="12dp"
+                android:src="@drawable/shell" />
+
+            <ImageButton
                 android:id="@+id/begin"
                 style="@style/Sign"
                 android:contentDescription="@string/new_conversation"
-                android:text="＋" />
+                android:paddingStart="12dp"
+                android:src="@drawable/plus" />
 
-            <TextView
+            <!-- Ends where the lines of the terminal do. Those before it are moved a little towards it. -->
+            <ImageButton
                 android:id="@+id/menu"
                 style="@style/Sign"
+                android:layout_width="44dp"
                 android:contentDescription="@string/menu"
-                android:text="⋮" />
+                android:paddingStart="10dp"
+                android:src="@drawable/more" />
         </LinearLayout>
 
         <FrameLayout
@@ -49,44 +61,32 @@
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <com.antinomylabs.emptiness.ScrollArea
-                android:id="@+id/scroll"
+            <com.antinomylabs.emptiness.Split
+                android:id="@+id/split"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_marginHorizontal="6dp">
+                android:orientation="vertical">
 
-                <com.termux.view.TerminalView
-                    android:id="@+id/terminal"
+                <include
+                    android:id="@+id/upper"
+                    layout="@layout/pane"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true" />
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
 
-                <!-- Over the input line of Emptiness, while the field below takes its place. -->
-                <View
-                    android:id="@+id/cover"
+                <include layout="@layout/bar" />
+
+                <include
+                    android:id="@+id/lower"
+                    layout="@layout/pane"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@color/paper"
-                    android:visibility="invisible" />
-            </com.antinomylabs.emptiness.ScrollArea>
-
-            <TextView
-                android:id="@+id/to_end"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_gravity="bottom|end"
-                android:layout_margin="12dp"
-                android:background="@drawable/round"
-                android:contentDescription="@string/to_end"
-                android:gravity="center"
-                android:text="↓"
-                android:textColor="@color/ink"
-                android:textSize="18sp"
-                android:visibility="gone" />
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+            </com.antinomylabs.emptiness.Split>
 
             <TextView
                 android:id="@+id/notice"
+                style="@style/Text"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@color/paper"
@@ -98,16 +98,18 @@
 
         <TextView
             android:id="@+id/sign_in"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginVertical="8dp"
-            android:background="@drawable/done"
-            android:gravity="center"
+            style="@style/Button"
+            android:layout_marginTop="12dp"
             android:text="@string/sign_in"
-            android:textColor="@color/paper"
-            android:textSize="16sp"
             android:visibility="gone" />
+
+        <!-- Above this line is the terminal. Below it is what the person operates it with. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/line"
+            android:layout_marginHorizontal="@dimen/edge"
+            android:layout_marginTop="8dp"
+            android:background="@color/rule" />
 
         <com.antinomylabs.emptiness.KeyRow
             android:id="@+id/keys"
@@ -117,12 +119,15 @@
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="12dp">
+            android:clipToPadding="false"
+            android:paddingHorizontal="@dimen/edge"
+            android:scrollbars="none">
 
             <LinearLayout
                 android:id="@+id/attachments"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/indent"
                 android:gravity="center_vertical" />
         </HorizontalScrollView>
 
@@ -131,39 +136,39 @@
             android:layout_height="wrap_content"
             android:gravity="bottom">
 
-            <ImageButton
-                android:id="@+id/attach"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/attach"
-                android:src="@drawable/attach" />
-
-            <EditText
+            <com.antinomylabs.emptiness.Field
                 android:id="@+id/message"
+                style="@style/Text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@null"
+                android:fallbackLineSpacing="false"
+                android:gravity="center_vertical"
                 android:hint="@string/message"
                 android:imeOptions="flagNoExtractUi"
                 android:importantForAutofill="no"
                 android:inputType="textMultiLine|textCapSentences|textAutoCorrect"
                 android:maxLines="6"
                 android:minHeight="48dp"
-                android:paddingHorizontal="8dp"
+                android:paddingStart="@dimen/edge"
+                android:saveEnabled="false"
                 android:paddingVertical="12dp"
-                android:textColor="@color/ink"
-                android:textColorHint="@color/mute"
-                android:textSize="16sp" />
+                android:textColorHint="@color/mute" />
+
+            <ImageButton
+                android:id="@+id/attach"
+                style="@style/Sign"
+                android:contentDescription="@string/attach"
+                android:src="@drawable/attach" />
 
             <ImageButton
                 android:id="@+id/send"
-                android:layout_width="56dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                style="@style/Sign"
                 android:contentDescription="@string/send"
-                android:src="@drawable/send" />
+                android:paddingStart="18dp"
+                android:src="@drawable/up"
+                android:tint="@color/ink" />
         </LinearLayout>
     </LinearLayout>
 
@@ -172,7 +177,7 @@
         android:layout_width="310dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="@color/side"
+        android:background="@drawable/side"
         android:clickable="true"
         android:orientation="vertical">
 
@@ -188,7 +193,7 @@
             android:id="@+id/new_project"
             style="@style/Row"
             android:layout_width="match_parent"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="@dimen/edge"
             android:text="@string/new_project"
             android:textColor="@color/mute" />
     </LinearLayout>

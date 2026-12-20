@@ -1,7 +1,9 @@
 package com.antinomylabs.emptiness
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Environment
+import android.os.PowerManager
 import android.system.Os
 import java.io.File
 import java.io.IOException
@@ -98,6 +100,7 @@ class Debian(private val context: Context) {
             "EDITOR=nano",
             "PROMPT_DIRTRIM=1", // a short prompt for a narrow screen
             "EMPTINESS_THEME=dark", // even where it is light, see Look
+            "EMPTINESS_MOTION=" + if (mayMove()) "on" else "off",
             "EMPTINESS_PHONE=$phone",
             "OMP_NUM_THREADS=4", // what nproc says, and with it how much is built at a time
         )
@@ -110,6 +113,10 @@ class Debian(private val context: Context) {
         )
         return Start("$programs/libproot.so", arguments.toTypedArray(), environment)
     }
+
+    /** The first picture of Emptiness turns, which takes a sixth of a processor. Some want no motion, or to save power. */
+    private fun mayMove() =
+        ValueAnimator.areAnimatorsEnabled() && !context.getSystemService(PowerManager::class.java).isPowerSaveMode
 
     private fun link(to: String, from: File) {
         if (runCatching { Os.readlink(from.path) }.getOrNull() == to) return

@@ -36,7 +36,7 @@ android {
     // Programs can only be run when they are files, and not while they are inside the package.
     packaging.jniLibs.useLegacyPackaging = true
     packaging.jniLibs.keepDebugSymbols += "**/*.so"
-    androidResources.noCompress += "tgz"
+    androidResources.noCompress += listOf("tgz", "ttf") // a font that is compressed has to be unpacked at every start
 }
 
 dependencies {

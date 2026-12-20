@@ -17,46 +17,40 @@
             android:orientation="vertical"
             android:paddingTop="40dp">
 
-            <ImageView
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="18dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/circle"
-                android:tint="@color/ink" />
-
-            <TextView
+            <!-- As the first screen of Emptiness: a ring with the name, and below it everything two columns further in. -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="20dp"
-                android:text="@string/permissions"
-                android:textColor="@color/ink"
-                android:textSize="24sp"
-                android:textStyle="bold" />
+                android:paddingHorizontal="@dimen/edge">
+
+                <TextView
+                    style="@style/Text"
+                    android:layout_width="@dimen/indent"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:text="○" />
+
+                <TextView
+                    style="@style/Text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:accessibilityHeading="true"
+                    android:text="@string/permissions"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:lineSpacingMultiplier="1.2"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="20dp"
-                android:text="@string/permissions_about"
-                android:textColor="@color/mute"
-                android:textSize="15sp" />
+                style="@style/About"
+                android:layout_marginHorizontal="@dimen/edge"
+                android:layout_marginBottom="12dp"
+                android:text="@string/permissions_about" />
         </LinearLayout>
     </ScrollView>
 
     <TextView
         android:id="@+id/done"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginHorizontal="24dp"
-        android:layout_marginVertical="16dp"
-        android:background="@drawable/done"
-        android:gravity="center"
-        android:text="@string/done"
-        android:textColor="@color/paper"
-        android:textSize="16sp" />
+        style="@style/Button"
+        android:layout_marginVertical="8dp"
+        android:text="@string/done" />
 </LinearLayout>

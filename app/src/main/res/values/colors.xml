@@ -15,8 +15,6 @@
     <color name="removed_ground">#FDE7E6</color>
     <color name="caution">#9A6700</color>
     <color name="danger">#D11F2A</color>
-    <color name="side">#F4F5F5</color>
-    <color name="chosen">#E2E3E4</color>
     <bool name="light">true</bool>
     <color name="icon_back">#08090A</color>
 </resources>

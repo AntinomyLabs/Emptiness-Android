@@ -67,8 +67,9 @@ class Projects(context: Context, home: File) {
     /** What Emptiness said at the end of the work that began at `time`, without the signs for headings and the like. */
     fun answer(id: String, time: Long): String? {
         val file = transcript(id).takeIf { it.lastModified() >= time } ?: return null
-        val messages = JSONObject(file.readText()).getJSONArray("messages")
-        val last = messages.getJSONObject(messages.length() - 1).takeIf { it.getString("role") == "assistant" }
+        // Each message has a line of its own. Those before the last one can hold many megabytes of pictures.
+        val line = file.useLines { lines -> lines.last { it.startsWith("{") } }
+        val last = JSONObject(line).takeIf { it.getString("role") == "assistant" }
         val parts = last?.optJSONArray("content") ?: return null
         return List(parts.length(), parts::getJSONObject).filter { it.getString("type") == "text" }
             .joinToString("\n") { it.getString("text") }.replace(SIGNS, "").trim().ifEmpty { null }

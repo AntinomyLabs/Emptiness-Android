@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by font.py. The terminal needs both to have letters of the same width. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font android:font="@font/mono_regular" android:fontStyle="normal" android:fontWeight="400" />
+    <font android:font="@font/mono_bold" android:fontStyle="normal" android:fontWeight="700" />
+</font-family>

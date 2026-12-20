@@ -2,9 +2,16 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/entry"
+    android:background="@drawable/press"
     android:gravity="center_vertical"
-    android:paddingHorizontal="16dp">
+    android:paddingHorizontal="@dimen/edge">
+
+    <!-- In the first column, as the terminal has its signs. -->
+    <TextView
+        android:id="@+id/sign"
+        style="@style/Text"
+        android:layout_width="@dimen/indent"
+        android:layout_height="wrap_content" />
 
     <TextView
         android:id="@+id/title"
@@ -15,9 +22,9 @@
 
     <TextView
         android:id="@+id/used"
+        style="@style/Text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingStart="12dp"
-        android:textColor="@color/mute"
-        android:textSize="12sp" />
+        android:paddingStart="@dimen/indent"
+        android:textColor="@color/mute" />
 </LinearLayout>

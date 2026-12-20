@@ -14,9 +14,9 @@ import android.widget.TextView
 import kotlin.math.max
 import kotlin.math.min
 
-/** A menu in the look of the sidebar. */
+/** A menu: a piece of the same paper over the terminal, with a line around it. */
 class Popup(context: Context) {
-    private val margin = (8 * context.resources.displayMetrics.density).toInt()
+    private val margin = context.resources.getDimensionPixelSize(R.dimen.edge)
     private val inflater = LayoutInflater.from(context)
     private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val panel = context.getDrawable(R.drawable.panel)!!
@@ -24,7 +24,6 @@ class Popup(context: Context) {
 
     init {
         window.setBackgroundDrawable(panel)
-        window.elevation = margin.toFloat()
         window.inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED // it may cover the keyboard
     }
 
@@ -33,7 +32,12 @@ class Popup(context: Context) {
 
     fun add(title: String, isOn: Boolean? = null, action: () -> Unit) {
         val row = row(title)
-        if (isOn != null) option(row, if (isOn) "■" else "□", isOn)
+        if (isOn != null) {
+            val sign = option(row, if (isOn) "■" else "□", isOn)
+            sign.background = null
+            sign.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            row.stateDescription = row.context.getString(if (isOn) R.string.on else R.string.off)
+        }
         row.setOnClickListener { close(action) }
     }
 
@@ -61,9 +65,9 @@ class Popup(context: Context) {
         val above = top - bars.top
         val below = anchor.rootView.height - bars.bottom - bottom
         val isBelow = wanted <= below || below >= above
-        window.width = rows.measuredWidth
+        window.width = rows.measuredWidth + padding.left + padding.right
         window.height = min(wanted, if (isBelow) below else above)
-        val x = max(margin, left + anchor.width - margin - window.width)
+        val x = max(margin, min(left + anchor.width, anchor.rootView.width - margin) - window.width)
         window.showAtLocation(anchor, Gravity.TOP or Gravity.START, x, if (isBelow) bottom else top - window.height)
     }
 

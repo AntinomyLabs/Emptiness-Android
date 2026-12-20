@@ -20,12 +20,16 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.concurrent.thread
 import kotlin.math.max
+import kotlin.math.min
 
 /** What goes with the next message, in a row above it: pictures as small ones, other files by name. A tap takes one out. */
 class Attachments(private val row: LinearLayout) {
     /** Copies wait here, in the folders that they will have in the project. Which project that is, the message decides. */
     private val waiting = File(row.context.cacheDir, "attached")
     private val files = mutableListOf<File>()
+
+    /** Of a small picture. */
+    private val side = pixels(56)
 
     /** Whether something is still being copied. The message has to wait for it. */
     var onBusy: (Boolean) -> Unit = {}
@@ -119,15 +123,22 @@ class Attachments(private val row: LinearLayout) {
             row.removeView(view)
         }
         files += file
-        val (side, gap) = listOf(56, 8).map { (it * row.resources.displayMetrics.density).toInt() }
         val size = if (view is ImageView) LinearLayout.LayoutParams(side, side) else LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
-        row.addView(view, size.apply { marginEnd = gap })
+        row.addView(view, size.apply { marginEnd = pixels(8) })
     }
 
+    /** In the size that it has for the model, a picture would take seven megabytes of memory. */
     private fun small(picture: File) = ImageView(row.context).apply {
-        setImageURI(Uri.fromFile(picture))
+        val bitmap = runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(picture)) { decoder, about, _ ->
+                decoder.setTargetSampleSize(max(1, min(about.size.width, about.size.height) / side))
+            }
+        }
+        setImageBitmap(bitmap.getOrNull())
         scaleType = ImageView.ScaleType.CENTER_CROP
     }
+
+    private fun pixels(size: Int) = (size * row.resources.displayMetrics.density).toInt()
 
     private fun label(file: File): View =
         (View.inflate(row.context, R.layout.attachment, null) as TextView).apply { text = file.name }

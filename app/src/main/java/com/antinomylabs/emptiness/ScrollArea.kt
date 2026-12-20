@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.AttributeSet
+import android.view.GestureDetector
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -15,11 +16,15 @@ import android.view.ViewConfiguration
 import android.widget.EdgeEffect
 import android.widget.FrameLayout
 import android.widget.OverScroller
+import com.termux.terminal.TerminalBuffer
 import com.termux.terminal.TerminalEmulator
+import com.termux.view.TerminalRenderer
 import com.termux.view.TerminalView
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -36,11 +41,20 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
     var line = 1
         private set
 
-    /** How far the lines are moved down: less than one line. The part that is free above them belongs to `peek`. */
+    /** How far the lines are moved down. The part that is free above them belongs to `peek`, if there is a line before. */
     private var shift = 0
 
-    /** In pixels from the end. */
+    /** In pixels from the end of the screen. */
     private val position get() = -terminal.topRow * line + shift
+
+    /**
+     * Rows at the end of the screen that hold nothing, as when a list below the input line was closed. They stay out of
+     * sight, so that the text always ends right above the keys, and more of what was before is there to read.
+     */
+    private var free = 0
+
+    /** Where the text ends. */
+    private val end get() = free * line
 
     /** Whether new output is out of sight, because the person reads what was before. */
     private var isAway = false
@@ -53,7 +67,11 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
     private val peek = object : View(context) {
         override fun onDraw(canvas: Canvas) {
             val emulator = terminal.mEmulator ?: return
+            // It would draw a whole screen, and all but one line of that is hidden.
+            val rows = emulator.mRows
+            emulator.mRows = 1
             terminal.mRenderer.render(emulator, canvas, terminal.topRow - 1, -1, -1, -1, -1)
+            emulator.mRows = rows
         }
     }
 
@@ -63,10 +81,17 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
         setWillNotDraw(false) // for the edges
     }
 
+    /**
+     * Only in even sizes. With those, a letter is a whole number of pixels wide, and a Chinese one exactly two of them.
+     * With any other, the terminal stretches each Chinese one to fit, and draws it by itself.
+     */
     fun useFont(font: Typeface, size: Int) {
-        val paint = Paint().apply { typeface = font; textSize = size.toFloat() }
+        val even = (size / 2f).roundToInt() * 2
+        val paint = Paint().apply { typeface = font; textSize = even.toFloat() }
         keepPlace {
-            terminal.setTextSize(size)
+            terminal.mRenderer = TerminalRenderer(even, font).also(TerminalPaint::giveTo)
+            terminal.updateSize()
+            terminal.invalidate()
             line = ceil(paint.fontSpacing).toInt()
             above = line + ceil(paint.ascent()).toInt()
         }
@@ -78,45 +103,64 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
 
     /** With another size, as when the keyboard opens, the terminal goes to the end. */
     private fun keepPlace(change: () -> Unit) {
-        val lines = position / line.toFloat()
+        val lines = (position - end) / line.toFloat()
         change()
-        moveTo((lines * line).roundToInt())
+        free = countFree()
+        moveTo(end + (lines * line).roundToInt())
+        // What is less than a row would be free below the last one. The terminal has four rows at least.
+        val room = height - above
+        translationY = if (room < 4 * line) 0f else (room % line).toFloat()
+    }
+
+    private fun countFree(): Int {
+        val emulator = terminal.mEmulator?.takeIf { !it.hasWindow() } ?: return 0
+        val below = emulator.mRows - 1 downTo emulator.cursorRow + 1
+        return below.takeWhile { row -> emulator.screen.isBlank(row) }.size
+    }
+
+    private fun TerminalBuffer.isBlank(row: Int): Boolean {
+        val line = allocateFullLineIfNecessary(externalToInternalRow(row))
+        return (0 until line.spaceUsed).all { line.mText[it] == ' ' }
     }
 
     /** New output is followed only at the end. Elsewhere, what the person reads stays where it is. */
     fun onOutput() {
-        val reads = position >= line || position > 0 && (drags || !scroller.isFinished)
+        val reads = position >= end + line || position > end && (drags || !scroller.isFinished)
         val place = position + if (returns) 0 else line * (terminal.mEmulator?.scrollCounter ?: 0)
+        if (!terminal.isSelectingText) terminal.topRow = 0 // or it would show its scroll bar
         terminal.onScreenUpdated()
-        if (reads) moveTo(place) else if (shift > 0 && !terminal.isSelectingText) toEnd()
+        free = countFree()
+        if (reads) moveTo(place) else if (!terminal.isSelectingText) moveTo(end)
         peek.invalidate()
     }
 
     fun toEnd() {
         returns = false
         scroller.abortAnimation()
-        moveTo(0)
+        free = countFree()
+        moveTo(end)
     }
 
     /** Returns how much of it was beyond the first or the last line. */
     private fun moveTo(wanted: Int): Int {
-        val most = line * (terminal.mEmulator?.screen?.activeTranscriptRows ?: 0)
-        val place = wanted.coerceIn(0, most)
-        val row = -(place / line)
+        val before = terminal.mEmulator?.screen?.activeTranscriptRows ?: 0
+        val most = max(line * before, end)
+        val place = wanted.coerceIn(end, most)
+        val row = -min(place / line, before)
         if (row != terminal.topRow || terminal.isSelectingText) {
             terminal.topRow = row
             terminal.invalidate()
             peek.invalidate()
         }
-        shift = place % line
+        shift = place + row * line
         terminal.translationY = shift.toFloat()
         peek.translationY = (shift - line).toFloat()
-        peek.visibility = if (shift > 0) VISIBLE else INVISIBLE
-        if (isAway != place >= line) {
+        peek.visibility = if (shift > 0 && -row < before) VISIBLE else INVISIBLE
+        if (isAway != place >= end + line) {
             isAway = !isAway
             onAway(isAway)
         }
-        return if (most > 0) wanted - place else 0
+        return if (most > end) wanted - place else 0
     }
 
     private fun moveBy(pixels: Int): Int {
@@ -150,6 +194,11 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
 
     // The finger
 
+    /** Above a short text there is nothing of the terminal that could feel it. */
+    private val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onSingleTapUp(event: MotionEvent) = true.also { onTap() }
+    })
+    var onTap: () -> Unit = {}
     private var drags = false
     private var startX = 0f
     private var lastY = 0f
@@ -199,6 +248,7 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (terminal.isSelectingText) terminal.updateFloatingToolbarVisibility(event)
+        if (!drags) taps.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> changesFinger = true
             MotionEvent.ACTION_MOVE -> {
@@ -255,14 +305,14 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
 
     /** So near to the end, the person wants to be there, and to see what comes. */
     private fun settle() {
-        if (!drags && position in 1 until line) returnToEnd()
+        if (!drags && position - end in 1 until line) returnToEnd()
     }
 
     /** From far away it shows only the last part of the way. */
     fun returnToEnd() {
         returns = true
-        moveTo(minOf(position, height))
-        scroller.startScroll(0, 0, 0, -position)
+        moveTo(min(position, end + height))
+        scroller.startScroll(0, 0, 0, end - position)
         begin()
     }
 
