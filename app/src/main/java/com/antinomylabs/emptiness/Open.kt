@@ -60,7 +60,11 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     /** Writes into the line. What that held, such as a message that `/undo` took back, makes place. */
     fun write(text: String) {
         if (!isShell) terminal.write(InputLine.CLEAR)
-        if ('\n' in text) terminal.emulator?.paste(text) else terminal.write(text)
+        when {
+            '\n' in text -> terminal.emulator?.paste(text)
+            // The terminal takes no text for a mistake, and would end the app. Files can come without one.
+            text.isNotEmpty() -> terminal.write(text)
+        }
     }
 
     /** Sends what is in the line, and files, named by where Debian has them. With nothing, it is the Enter key. */
