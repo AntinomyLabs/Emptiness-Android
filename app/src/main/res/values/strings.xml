@@ -86,4 +86,10 @@
     <string name="stop">Stop</string>
     <string name="answer_first">Answer the question first</string>
     <string name="no_app">No app can open this</string>
+    <string name="no_picture">This picture is not there any more.</string>
+    <string name="delete_project">Delete project</string>
+    <string name="delete_project_title">Delete %1$s?</string>
+    <string name="delete_project_text">Its files and all its conversations are deleted, and cannot be brought back. What runs in it ends first.</string>
+    <string name="last_project">The last project cannot be deleted.</string>
+    <string name="remove">Remove %1$s</string>
 </resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One that goes with the next message: the picture or the name of the file comes first, and the button sits on its corner. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
+    android:paddingTop="8dp"
+    android:paddingEnd="8dp">
+
+    <ImageButton
+        android:id="@+id/remove"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="-8dp"
+        android:layout_marginEnd="-8dp"
+        android:background="@drawable/remove_ground"
+        android:padding="5dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/remove" />
+</FrameLayout>

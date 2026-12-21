@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,7 +23,10 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.math.min
 
-/** What goes with the next message, in a row above it: pictures as small ones, other files by name. A tap takes one out. */
+/**
+ * What goes with the next message, in a row above it: pictures as small ones, other files by name. A tap on a picture
+ * shows it whole, and the button on its corner takes it out.
+ */
 class Attachments(private val row: LinearLayout) {
     /** Copies wait here, in the folders that they will have in the project. Which project that is, the message decides. */
     private val waiting = File(row.context.cacheDir, "attached")
@@ -116,17 +120,29 @@ class Attachments(private val row: LinearLayout) {
     }
 
     private fun show(file: File) {
-        val view = if (file.parentFile?.name == PICTURES) small(file) else label(file)
-        view.contentDescription = file.name
-        view.setOnClickListener {
-            files -= file
-            file.delete()
-            row.removeView(view)
-            onChange()
+        val isPicture = file.parentFile?.name == PICTURES
+        val shown = if (isPicture) small(file) else label(file)
+        shown.contentDescription = file.name
+        if (isPicture) shown.setOnClickListener { look(file) }
+        val item = View.inflate(row.context, R.layout.attached, null) as FrameLayout
+        val size = if (isPicture) side else WRAP_CONTENT
+        item.addView(shown, 0, FrameLayout.LayoutParams(size, size))
+        item.findViewById<View>(R.id.remove).run {
+            contentDescription = context.getString(R.string.remove, file.name)
+            setOnClickListener {
+                files -= file
+                file.delete()
+                row.removeView(item)
+                onChange()
+            }
         }
         files += file
-        val size = if (view is ImageView) LinearLayout.LayoutParams(side, side) else LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
-        row.addView(view, size.apply { marginEnd = pixels(8) })
+        row.addView(item)
+    }
+
+    private fun look(picture: File) = thread {
+        val whole = PictureView.read(picture)
+        row.post { if (whole != null) PictureView.show(row.context, whole, picture.name) }
     }
 
     /** In the size that it has for the model, a picture would take seven megabytes of memory. */

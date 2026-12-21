@@ -64,16 +64,24 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
 
     var onLink: (String) -> Unit = {}
 
+    /** The name of a picture of the conversation, as in `[Image 2]`. */
+    var onPicture: (String) -> Unit = {}
+
     /** The chosen entry of a list is wanted. */
     var onEnter: () -> Unit = {}
 
-    /** A tap in a list goes to that entry, and one on the chosen entry takes it. A tap on an address opens the page. */
+    /**
+     * A tap in a list goes to that entry, and one on the chosen entry takes it. A tap on an address opens the page, and one
+     * on a picture shows it whole.
+     */
     fun take(tap: MotionEvent): Boolean {
         val (column, row) = terminal.getColumnAndRow(tap, true)
         val steps = open?.stepsTo(row)
         val link = if (steps == null) open?.link(column, row) else null
+        val picture = if (steps == null && link == null) open?.picture(column, row) else null
         when {
             link != null -> onLink(link)
+            picture != null -> onPicture(picture)
             steps == null -> return false
             steps == 0 -> onEnter()
             else -> repeat(abs(steps)) {

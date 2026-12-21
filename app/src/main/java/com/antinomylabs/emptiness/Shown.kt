@@ -40,6 +40,21 @@ class Shown(private val emulator: TerminalEmulator) {
         return Question((title until list.first).joinToString("\n") { text(it).trim() }.removePrefix(TITLE).trim(), answers)
     }
 
+    /**
+     * The name of a picture at this place: 2 in `[Image 2]`. Below that name Emptiness draws the picture in points, and
+     * those rows lead to it too.
+     */
+    fun picture(column: Int, row: Int): String? {
+        var named = row
+        while (named > rows.first && row - named <= LONGEST_PICTURE && isPoints(text(named))) named--
+        val names = PICTURE.findAll(text(named))
+        if (named < row) return names.firstOrNull()?.groupValues?.get(1)
+        val tapped = letterAt(text(row), column)
+        return names.firstOrNull { tapped in it.range }?.groupValues?.get(1)
+    }
+
+    private fun isPoints(text: String) = text.isNotBlank() && text.all { it == '▀' || it == ' ' }
+
     /** The address of a page at this place. It may go on in the rows below. */
     fun link(column: Int, row: Int): String? {
         var first = row
@@ -84,7 +99,9 @@ class Shown(private val emulator: TerminalEmulator) {
         const val TITLE = "■ "
         const val LONGEST_LINK = 12
         const val LONGEST_LIST = 30
+        const val LONGEST_PICTURE = 16
         val ANSWER = Regex("""  \(([A-Z0-9])\) (.+)""")
+        val PICTURE = Regex("""\[Image ([^\]]+)]""")
         val LINK = Regex("""https?://[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]+""")
     }
 }

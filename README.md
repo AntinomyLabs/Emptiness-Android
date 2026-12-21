@@ -36,6 +36,7 @@ A project is a folder. The conversations in it share its files, and each is a pr
 | `>_` | Open a command line in its folder |
 | Tap | Go to a conversation, or on with an earlier one |
 | Long press | Give it another name, end it, or delete it when it is not open |
+| Long press on a project | Delete it, with its files and conversations |
 
 A ring marks what is open, and a dot what is at work. When something is done that you are not looking at, a notification shows the beginning of the answer, and you can reply in it.
 
@@ -47,11 +48,11 @@ Work goes on while you use another app, once you have allowed it under "Permissi
 
 Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. While the agent works it is a stop button, until you write something. Begin with `/` for the commands: those that fit are listed while you write. In this list and others, tap an entry to go to it, and tap it again to choose it. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
 
-The button beside the field adds pictures and other files to your next message. You can also share them, or a text, from another app. They are copied into `images` and `files` in the project, pictures no larger than a model can use. With DeepSeek, `deepseek-flash` can see pictures and `deepseek-v4-pro` cannot. Other files it opens with what it has or installs.
+The button beside the field adds pictures and other files to your next message. Tap a picture there to see it whole, and `×` to take something out again. You can also share them, or a text, from another app. They are copied into `images` and `files` in the project, pictures no larger than a model can use. With DeepSeek, `deepseek-flash` can see pictures and `deepseek-v4-pro` cannot. Other files it opens with what it has or installs.
 
 When the agent asks something, the answers are buttons below the conversation, and in the notification if you are not looking. Where there is little room, as above the keyboard, tap them in the conversation itself.
 
-Tap an address to open it. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
+Tap an address to open it, and a picture to see it whole. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
 
 New output is followed only at the end. Scroll up, and what you read stays where it is until you scroll back, tap `↓` or send something.
 
@@ -109,6 +110,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Split.kt`](app/src/main/java/com/antinomylabs/emptiness/Split.kt) | The conversation and the command line, one above the other. [`Pane.kt`](app/src/main/java/com/antinomylabs/emptiness/Pane.kt) is one of the two |
 | [`InputLine.kt`](app/src/main/java/com/antinomylabs/emptiness/InputLine.kt) | Makes the phone's field and the input line of Emptiness one. [`Field.kt`](app/src/main/java/com/antinomylabs/emptiness/Field.kt) gives it the same look |
 | [`Shown.kt`](app/src/main/java/com/antinomylabs/emptiness/Shown.kt) | Finds lists, questions and addresses on the screen of a terminal |
+| [`PictureView.kt`](app/src/main/java/com/antinomylabs/emptiness/PictureView.kt) | A picture on the whole screen |
 | [`Answers.kt`](app/src/main/java/com/antinomylabs/emptiness/Answers.kt) | The answers to a question, as buttons |
 | [`ScrollArea.kt`](app/src/main/java/com/antinomylabs/emptiness/ScrollArea.kt) | Scrolling: by pixels, with the phone's own gliding |
 | [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |

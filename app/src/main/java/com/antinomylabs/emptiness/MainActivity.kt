@@ -97,6 +97,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             pane.terminal.setTerminalViewClient(Touch(pane))
             pane.scroll.onTap = { write(pane) }
             pane.onLink = ::follow
+            pane.onPicture = { name -> pane.open?.let { look(it, name) } }
             pane.onEnter = { if (line.isCommand) send() else pane.open?.send() }
             registerForContextMenu(pane.terminal)
         }
@@ -480,6 +481,34 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }.show(row)
     }
 
+    override fun onProjectHeld(project: String, row: View) {
+        val service = service ?: return
+        // Something has to be there to show.
+        if (service.projects.names().size < 2) return say(R.string.last_project)
+        Popup(this).apply { add(R.string.delete_project) { askToDelete(project) } }.show(row)
+    }
+
+    private fun askToDelete(project: String) {
+        AlertDialog.Builder(this).setTitle(getString(R.string.delete_project_title, project))
+            .setMessage(R.string.delete_project_text).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ -> delete(project) }.show()
+    }
+
+    /** Without anything open the app would close, so something of another project is shown first. */
+    private fun delete(project: String) {
+        val service = service ?: return
+        // Or the other project would get a command line beside it, too.
+        if (lower.open?.project == project) split.share = 0f
+        if (upper.open?.project == project || lower.open?.project == project) {
+            val other = service.projects.conversations().firstOrNull { it.project != project }
+            show(
+                service.open.lastOrNull { it.project != project && !it.isEnding }
+                    ?: service.openConversation(other?.project ?: service.projects.names().first { it != project }, other),
+            )
+        }
+        service.delete(project) { sidebar.refresh(service) }
+    }
+
     private fun askToDelete(conversation: Conversation) {
         AlertDialog.Builder(this).setTitle(R.string.delete_title).setMessage(R.string.delete_text)
             .setNegativeButton(R.string.cancel, null)
@@ -534,6 +563,15 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private fun follow(link: String) {
         val page = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
         runCatching { startActivity(page) }.onFailure { say(R.string.no_app) }
+    }
+
+    /** Which conversation is open there takes a moment to find out, and so does reading the picture. */
+    private fun look(open: Open, name: String) {
+        val projects = service?.projects ?: return
+        thread {
+            val picture = open.conversation()?.let { projects.picture(it, name) }?.let(PictureView::read)
+            runOnUiThread { if (picture == null) say(R.string.no_picture) else PictureView.show(this, picture, name) }
+        }
     }
 
     private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

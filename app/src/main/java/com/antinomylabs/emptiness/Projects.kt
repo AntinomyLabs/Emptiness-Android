@@ -83,6 +83,16 @@ class Projects(context: Context, home: File) {
     fun delete(conversation: Conversation) =
         listOf(sessions, trace).forEach { remove(File(it, conversation.id)) }
 
+    /** One that was sent in a conversation, or that a command made. Emptiness names them by their number. */
+    fun picture(conversation: String, name: String): File? =
+        File(sessions, "$conversation/images").listFiles().orEmpty().find { it.nameWithoutExtension == name }
+
+    /** With its files and all that was said in it. Nothing may run in it any more. */
+    fun delete(project: String) {
+        conversations().filter { it.project == project }.forEach(::delete)
+        remove(folder(project))
+    }
+
     private fun transcript(id: String) = File(sessions, "$id/transcript.json")
 
     /** Not in the file that Emptiness has for its title: it writes that anew with every message. */

@@ -18,6 +18,7 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
         fun onEntryHeld(entry: Entry, row: View)
         fun onNew(project: String)
         fun onShell(project: String)
+        fun onProjectHeld(project: String, row: View)
     }
 
     /** A project is its name. */
@@ -67,7 +68,10 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
     }
 
     private fun showProject(view: View, project: String) {
-        view.findViewById<TextView>(R.id.name).text = project
+        view.findViewById<TextView>(R.id.name).run {
+            text = project
+            setOnLongClickListener { actions.onProjectHeld(project, view); true }
+        }
         view.findViewById<View>(R.id.shell).setOnClickListener { actions.onShell(project) }
         view.findViewById<View>(R.id.add).setOnClickListener { actions.onNew(project) }
     }

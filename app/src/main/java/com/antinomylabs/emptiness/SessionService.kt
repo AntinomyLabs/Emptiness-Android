@@ -12,6 +12,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import com.termux.terminal.TerminalSession
 import java.io.File
 import kotlin.concurrent.thread
@@ -118,6 +119,24 @@ class SessionService : Service(), SessionClient {
         return start(project, isShell = false, listOf("emptiness", "--yolo") + listOfNotNull(conversation?.let { "-c" }))
     }
 
+    /** Ends all that runs in a project, and then deletes it. */
+    fun delete(project: String, done: () -> Unit) {
+        val ending = terminals.filter { it.project == project }
+        ending.forEach(Open::end)
+        val until = SystemClock.uptimeMillis() + ENDING_MS
+        fun whenEnded() {
+            if (ending.any { it in terminals } && SystemClock.uptimeMillis() < until) {
+                main.postDelayed(::whenEnded, 100)
+                return
+            }
+            thread {
+                projects.delete(project)
+                main.post(done)
+            }
+        }
+        whenEnded()
+    }
+
     /** The command line of a project. */
     fun openShell(project: String): Open =
         terminals.find { it.isShell && it.project == project } ?: start(project, isShell = true, listOf("bash", "-l"))
@@ -222,6 +241,7 @@ class SessionService : Service(), SessionClient {
         const val CHOOSE = "choose"
         private const val LONGEST_WORK_MS = 3 * 60 * 60 * 1000L
         private const val TELLING_MS = 10_000L
+        private const val ENDING_MS = 5_000L
         private const val TITLE_MS = 300L
         private const val LONGEST_TITLE = 16
     }

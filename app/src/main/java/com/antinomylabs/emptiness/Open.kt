@@ -55,6 +55,8 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
 
     fun link(column: Int, row: Int): String? = shown?.link(column, row)
 
+    fun picture(column: Int, row: Int): String? = if (isShell) null else shown?.picture(column, row)
+
     fun stepsTo(row: Int): Int? = if (isShell) null else shown?.stepsTo(row)
 
     /** Writes into the line. What that held, such as a message that `/undo` took back, makes place. */
