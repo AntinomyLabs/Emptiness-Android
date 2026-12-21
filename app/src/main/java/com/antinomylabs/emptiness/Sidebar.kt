@@ -22,11 +22,33 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
     }
 
     /** A project is its name. */
+    private var all = emptyList<Any>()
     private var rows = emptyList<Any>()
     private var shown: Open? = null
+    private var wanted = ""
 
     init {
         list.adapter = this
+    }
+
+    /** Only the projects and conversations whose names hold this, with the project of each. */
+    fun search(text: String) {
+        wanted = text.trim()
+        show()
+    }
+
+    private fun show() {
+        rows = if (wanted.isEmpty()) all else found()
+        list.emptyView?.let { (it as TextView).text = if (wanted.isEmpty()) "" else it.context.getString(R.string.nothing_found, wanted) }
+        notifyDataSetChanged()
+    }
+
+    /** All that is in a project that has it in its name, and otherwise what has it in its own. */
+    private fun found(): List<Any> = all.filterIsInstance<String>().flatMap { project ->
+        val entries = all.filterIsInstance<Entry>().filter { it.project == project }
+        val isFound = project.contains(wanted, ignoreCase = true)
+        val shown = if (isFound) entries else entries.filter { title(it).contains(wanted, ignoreCase = true) }
+        if (isFound || shown.isNotEmpty()) listOf(project) + shown else emptyList()
     }
 
     /** Reads the conversations, which takes a moment when there are many. */
@@ -35,9 +57,9 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
         thread {
             val found = rows(service.projects, open)
             list.post {
-                rows = found
+                all = found
                 shown = service.shown
-                notifyDataSetChanged()
+                show()
             }
         }
     }
@@ -78,10 +100,7 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
 
     private fun showEntry(view: View, entry: Entry) {
         val words = view.context
-        view.findViewById<TextView>(R.id.title).text = when {
-            entry.open?.isShell == true -> words.getString(R.string.shell)
-            else -> entry.conversation?.title.orEmpty().ifBlank { words.getString(R.string.new_conversation) }
-        }
+        view.findViewById<TextView>(R.id.title).text = title(entry)
         val (sign, meaning) = sign(entry.open)
         view.findViewById<TextView>(R.id.sign).text = sign
         view.findViewById<TextView>(R.id.sign).contentDescription = meaning?.let(words::getString)
@@ -91,6 +110,11 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
         view.isActivated = entry.open != null && entry.open === shown
         view.setOnClickListener { actions.onEntry(entry) }
         view.setOnLongClickListener { actions.onEntryHeld(entry, view); true }
+    }
+
+    private fun title(entry: Entry): String = when {
+        entry.open?.isShell == true -> list.context.getString(R.string.shell)
+        else -> entry.conversation?.title.orEmpty().ifBlank { list.context.getString(R.string.new_conversation) }
     }
 
     /** Those that Emptiness has in the title of the terminal, and a ring when it is only open. */

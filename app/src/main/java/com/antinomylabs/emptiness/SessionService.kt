@@ -23,6 +23,9 @@ class SessionService : Service(), SessionClient {
         fun sees(open: Open): Boolean
         fun onOutput(open: Open)
         fun onEnd(open: Open)
+
+        /** It began or ended work, or a question. */
+        fun onChange(open: Open)
     }
 
     inner class Connection : Binder() {
@@ -166,7 +169,7 @@ class SessionService : Service(), SessionClient {
     }
 
     override fun onTitleChanged(session: TerminalSession) {
-        find(session)?.onTitle()
+        find(session)?.let { if (it.onTitle()) viewer?.onChange(it) }
         look()
         stayAwake()
     }

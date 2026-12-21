@@ -90,4 +90,8 @@
     <string name="delete_project_text">其中的文件和所有会话都会删除，无法恢复。正在运行的会先结束。</string>
     <string name="last_project">只剩这一个项目，不能删除。</string>
     <string name="remove">移除 %1$s</string>
+    <string name="open_file">打开 %1$s</string>
+    <string name="share">分享</string>
+    <string name="search">搜索</string>
+    <string name="nothing_found">没有名字里带“%1$s”的项目或会话。</string>
 </resources>

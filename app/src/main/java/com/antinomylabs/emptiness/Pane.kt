@@ -1,10 +1,12 @@
 package com.antinomylabs.emptiness
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import com.termux.view.TerminalView
+import java.io.File
 import kotlin.math.abs
 
 /** A place for a terminal on the screen, with its own scrolling. */
@@ -67,21 +69,29 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
     /** The name of a picture of the conversation, as in `[Image 2]`. */
     var onPicture: (String) -> Unit = {}
 
+    /** Which of these paths, written in a terminal, is a file that can be given to other apps. */
+    var findFile: (Open, List<String>) -> File? = { _, _ -> null }
+
+    /** A file was tapped there, in the window. */
+    var onFile: (File, Rect) -> Unit = { _, _ -> }
+
     /** The chosen entry of a list is wanted. */
     var onEnter: () -> Unit = {}
 
     /**
      * A tap in a list goes to that entry, and one on the chosen entry takes it. A tap on an address opens the page, and one
-     * on a picture shows it whole.
+     * on a picture shows it whole. One on the path of a file offers to open it in another app.
      */
     fun take(tap: MotionEvent): Boolean {
         val (column, row) = terminal.getColumnAndRow(tap, true)
         val steps = open?.stepsTo(row)
         val link = if (steps == null) open?.link(column, row) else null
         val picture = if (steps == null && link == null) open?.picture(column, row) else null
+        val file = if (steps == null && link == null && picture == null) open?.let { findFile(it, it.paths(column, row)) } else null
         when {
             link != null -> onLink(link)
             picture != null -> onPicture(picture)
+            file != null -> onFile(file, place(tap))
             steps == null -> return false
             steps == 0 -> onEnter()
             else -> repeat(abs(steps)) {
@@ -89,6 +99,15 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
             }
         }
         return true
+    }
+
+    /** Where a finger was, as wide as it is. */
+    private fun place(tap: MotionEvent): Rect {
+        val (left, top) = IntArray(2).also(terminal::getLocationInWindow)
+        val x = left + tap.x.toInt()
+        val y = top + tap.y.toInt()
+        val reach = (FINGER_DP * terminal.resources.displayMetrics.density).toInt()
+        return Rect(x, y - reach, x, y + reach)
     }
 
     /** The lines that can be seen. */
@@ -99,5 +118,6 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
     private companion object {
         const val PATIENCE_MS = 100L
         const val PICTURE_MS = 32L
+        const val FINGER_DP = 16
     }
 }

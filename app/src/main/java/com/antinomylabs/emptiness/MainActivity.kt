@@ -6,12 +6,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.ContextMenu
 import android.view.Gravity
@@ -23,10 +27,12 @@ import android.view.WindowInsets.Type
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.drawerlayout.widget.DrawerLayout
 import com.termux.terminal.TerminalSession
+import java.io.File
 import kotlin.concurrent.thread
 
 /**
@@ -50,6 +56,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private lateinit var answers: Answers
     private lateinit var send: SendButton
     private lateinit var sidebar: Sidebar
+    private lateinit var side: Side
     private val settings by lazy { getPreferences(MODE_PRIVATE) }
     private var service: SessionService? = null
     private var textSize = 0f
@@ -84,7 +91,21 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         attachments = Attachments(findViewById(R.id.attachments))
         attachments.restore(state?.getStringArray(ATTACHED))
         sidebar = Sidebar(findViewById(R.id.list), this)
+        side = Side(root, findViewById(R.id.row), findViewById(R.id.sidebar))
+        side.fit(resources.configuration)
+        findViewById<ListView>(R.id.list).emptyView = findViewById(R.id.nothing_found)
+        val search = findViewById<EditText>(R.id.search)
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(text: Editable?) = sidebar.search(text.toString())
+        })
+        root.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            // What was looked for is forgotten, so that all is there the next time.
+            override fun onDrawerClosed(drawer: View) = search.text.clear()
+        })
         keepClearOfSystem(findViewById(R.id.content), findViewById(R.id.sidebar))
+        keepFieldInSight(findViewById(R.id.content))
 
         upper = Pane(findViewById(R.id.upper)) {
             line.onOutput()
@@ -98,6 +119,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             pane.scroll.onTap = { write(pane) }
             pane.onLink = ::follow
             pane.onPicture = { name -> pane.open?.let { look(it, name) } }
+            pane.findFile = ::file
+            pane.onFile = { file, place -> offer(file, pane, place) }
             pane.onEnter = { if (line.isCommand) send() else pane.open?.send() }
             registerForContextMenu(pane.terminal)
         }
@@ -158,6 +181,18 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         val taken = insets.getInsets(Type.systemBars() or Type.displayCutout() or Type.ime())
         parts.forEach { it.setPadding(taken.left, taken.top, taken.right, taken.bottom) }
         WindowInsets.CONSUMED
+    }
+
+    /**
+     * Above the keyboard of a phone on its side there is little room. The field is what counts then, and the last lines
+     * of the terminal: the bar at the top and the row of keys make way until the keyboard closes.
+     */
+    private fun keepFieldInSight(content: View) = content.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+        val isLow = bottom - top - content.paddingTop - content.paddingBottom < dp(LOW_DP)
+        val shown = if (isLow) View.GONE else View.VISIBLE
+        val parts = listOf(findViewById<View>(R.id.top), keys)
+        // Not while it is being laid out.
+        if (parts.any { it.visibility != shown }) content.post { parts.forEach { it.visibility = shown } }
     }
 
     override fun onSaveInstanceState(state: Bundle) {
@@ -269,6 +304,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         service?.shown = open
         findViewById<TextView>(R.id.project).text =
             if (open.isShell) getString(R.string.shell) + " · " + open.project else open.project
+        refreshBeside()
         findViewById<View>(R.id.beside).visibility = if (open.isShell) View.GONE else View.VISIBLE
         if (split.isWhole) split.share = split.usual
         if (split.isOpen && lower.open?.project != open.project) openShell(split.share)
@@ -454,7 +490,13 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private fun openSidebar() {
         sidebar.refresh(service ?: return)
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
-        root.openDrawer(Gravity.START)
+        side.openOrHide()
+    }
+
+    override fun onConfigurationChanged(changed: Configuration) {
+        super.onConfigurationChanged(changed)
+        side.fit(changed)
+        service?.let(sidebar::refresh)
     }
 
     override fun onEntry(entry: Entry) {
@@ -543,13 +585,20 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     override fun onOutput(open: Open) = (if (open === lower.open) lower else upper).onOutput()
 
+    override fun onChange(open: Open) = refreshBeside()
+
+    /** Beside the conversation the list is always seen. */
+    private fun refreshBeside() {
+        if (side.isBeside && side.isOpen) service?.let(sidebar::refresh)
+    }
+
     override fun onEnd(open: Open) {
         val service = service ?: return
         if (resetting) {
             if (service.open.isEmpty()) reset()
             return
         }
-        if (root.isDrawerOpen(Gravity.START)) sidebar.refresh(service)
+        if (side.isOpen) sidebar.refresh(service)
         if (open === lower.open) split.share = 0f
         if (open !== service.shown) return
         when {
@@ -560,10 +609,24 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }
     }
 
-    private fun follow(link: String) {
-        val page = Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
-        runCatching { startActivity(page) }.onFailure { say(R.string.no_app) }
+    private fun follow(link: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE))
+
+    private fun start(other: Intent?) {
+        runCatching { startActivity(other!!) }.onFailure { say(R.string.no_app) }
     }
+
+    /** As the agent or the command line wrote it: from the project, or from `/`. Only one that other apps may have. */
+    private fun file(open: Open, paths: List<String>): File? {
+        val service = service ?: return null
+        val folder = service.projects.folder(open.project)
+        return paths.map { if (it.startsWith("/") || it.startsWith("~/")) service.debian.file(it) else File(folder, it) }
+            .firstOrNull { it.isFile && Sharing.address(this, it) != null }
+    }
+
+    private fun offer(file: File, pane: Pane, place: Rect) = Popup(this).apply {
+        add(getString(R.string.open_file, file.name)) { start(Sharing.view(this@MainActivity, file)) }
+        add(R.string.share) { start(Sharing.send(this@MainActivity, file)) }
+    }.show(pane.terminal, place)
 
     /** Which conversation is open there takes a moment to find out, and so does reading the picture. */
     private fun look(open: Open, name: String) {
@@ -617,6 +680,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private fun sp(size: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
 
+    private fun dp(size: Int) = (size * resources.displayMetrics.density).toInt()
+
     private companion object {
         const val TEXT_SIZE = "text size"
         const val WELCOMED = "welcomed"
@@ -627,6 +692,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         const val WRITING = "writing"
         const val SHARE = "share"
         const val LOWER = "lower"
+
+        /** Lower than this, the field and the terminal have the window to themselves. */
+        const val LOW_DP = 200
 
         /** Long enough for a program to have seen a key, or the new size of the window. */
         const val ANSWER_MS = 200L

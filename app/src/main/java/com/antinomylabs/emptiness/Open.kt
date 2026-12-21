@@ -22,10 +22,15 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     var began = 0L
         private set
     private var worked = false
+    private var asked = false
 
-    fun onTitle() {
+    /** Whether work began or ended with this title, or a question. */
+    fun onTitle(): Boolean {
         if (works && !worked) began = System.currentTimeMillis()
+        val changed = works != worked || asks != asked
         worked = works
+        asked = asks
+        return changed
     }
 
     /** It is in the middle of a picture. Emptiness hides the cursor for as long as that takes. */
@@ -54,6 +59,8 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     }
 
     fun link(column: Int, row: Int): String? = shown?.link(column, row)
+
+    fun paths(column: Int, row: Int): List<String> = shown?.paths(column, row).orEmpty()
 
     fun picture(column: Int, row: Int): String? = if (isShell) null else shown?.picture(column, row)
 

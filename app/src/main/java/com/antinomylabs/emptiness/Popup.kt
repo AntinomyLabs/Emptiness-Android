@@ -56,19 +56,23 @@ class Popup(context: Context) {
 
     /** Below something, and ending where that ends. Above it, if there is more room. A longer one can be scrolled. */
     fun show(anchor: View) {
+        val (left, top) = IntArray(2).also(anchor::getLocationInWindow)
+        show(anchor, Rect(left, top, left + anchor.width, top + anchor.height))
+    }
+
+    /** The same for a place in the window of this view. */
+    fun show(within: View, place: Rect) {
         rows.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val padding = Rect().also(panel::getPadding)
         val wanted = rows.measuredHeight + padding.top + padding.bottom
-        val (left, top) = IntArray(2).also(anchor::getLocationInWindow)
-        val bars = anchor.rootWindowInsets.getInsets(WindowInsets.Type.systemBars())
-        val bottom = top + anchor.height
-        val above = top - bars.top
-        val below = anchor.rootView.height - bars.bottom - bottom
+        val bars = within.rootWindowInsets.getInsets(WindowInsets.Type.systemBars())
+        val above = place.top - bars.top
+        val below = within.rootView.height - bars.bottom - place.bottom
         val isBelow = wanted <= below || below >= above
         window.width = rows.measuredWidth + padding.left + padding.right
         window.height = min(wanted, if (isBelow) below else above)
-        val x = max(margin, min(left + anchor.width, anchor.rootView.width - margin) - window.width)
-        window.showAtLocation(anchor, Gravity.TOP or Gravity.START, x, if (isBelow) bottom else top - window.height)
+        val x = max(margin, min(place.right, within.rootView.width - margin) - window.width)
+        window.showAtLocation(within, Gravity.TOP or Gravity.START, x, if (isBelow) place.bottom else place.top - window.height)
     }
 
     private fun close(action: () -> Unit) {

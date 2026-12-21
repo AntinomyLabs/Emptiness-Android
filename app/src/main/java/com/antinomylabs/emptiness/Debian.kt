@@ -28,6 +28,14 @@ class Debian(private val context: Context) {
 
     val installed get() = system.isDirectory
 
+    /** A file of Debian as the app sees it. Its `/sdcard` is that of the phone. */
+    fun file(path: String): File = when {
+        path.startsWith("~/") -> File(home, path.removePrefix("~/"))
+        path.startsWith("/root/") -> File(home, path.removePrefix("/root/"))
+        path.startsWith("/sdcard/") -> File(Environment.getExternalStorageDirectory(), path.removePrefix("/sdcard/"))
+        else -> File(system, path)
+    }
+
     /** Takes a while. Until it is complete, it does not count as installed. */
     fun install() {
         val unfinished = File(files, "debian.new")

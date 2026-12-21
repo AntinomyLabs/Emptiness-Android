@@ -57,6 +57,23 @@ class Shown(private val emulator: TerminalEmulator) {
 
     /** The address of a page at this place. It may go on in the rows below. */
     fun link(column: Int, row: Int): String? {
+        val (joined, tapped) = around(column, row)
+        val link = LINK.findAll(joined).firstOrNull { tapped in it.range }?.value ?: return null
+        return withoutEnd(link)
+    }
+
+    /**
+     * What may be the path of a file at this place, the most likely first: from `/`, from the home folder or from the
+     * project. Around it may be Chinese, which a name can hold too.
+     */
+    fun paths(column: Int, row: Int): List<String> {
+        val (joined, tapped) = around(column, row)
+        return PATHS.mapNotNull { path -> path.findAll(joined).firstOrNull { tapped in it.range }?.value }
+            .map(::withoutEnd).filter { it.any { letter -> letter == '.' || letter == '/' } }.distinct()
+    }
+
+    /** The text of this row and of those that it goes on in, and the place of the tap in it. */
+    private fun around(column: Int, row: Int): Pair<String, Int> {
         var first = row
         while (row - first < LONGEST_LINK && goesOn(first - 1)) first--
         var last = row
@@ -64,17 +81,25 @@ class Shown(private val emulator: TerminalEmulator) {
         val joined = StringBuilder()
         var tapped = -1
         for (one in first..last) {
-            val text = text(one)
+            // A letter that takes two columns goes to the next row whole. The terminal fills the column it leaves.
+            val text = text(one).let { if (one < last && it.endsWith(' ') && startsWide(text(one + 1))) it.dropLast(1) else it }
             // What goes on begins as far in as the text it belongs to.
             val words = if (one == first) text else text.trimStart()
             if (one == row) tapped = joined.length + letterAt(text, column) - (text.length - words.length)
             joined.append(words)
         }
-        val link = LINK.findAll(joined).firstOrNull { tapped in it.range }?.value ?: return null
-        return withoutEnd(link)
+        return joined.toString() to tapped
     }
 
-    private fun goesOn(row: Int) = widthOf(text(row)) == emulator.mColumns && text(row + 1).isNotBlank()
+    /** A row is full, or one short when the next begins with a letter that takes two columns, as Chinese ones do. */
+    private fun goesOn(row: Int): Boolean {
+        val next = text(row + 1)
+        if (next.isBlank()) return false
+        val width = widthOf(text(row))
+        return width == emulator.mColumns || width == emulator.mColumns - 1 && startsWide(next)
+    }
+
+    private fun startsWide(text: String) = text.isNotEmpty() && WcWidth.width(text.codePointAt(0)) == 2
 
     private fun widthOf(text: String) = text.codePoints().map(WcWidth::width).sum()
 
@@ -89,8 +114,8 @@ class Shown(private val emulator: TerminalEmulator) {
 
     /** Without what belongs to the sentence around it. */
     private fun withoutEnd(link: String): String {
-        val end = link.last()
-        val isOver = end in ".,;:!?'*_" || end == ')' && link.count { it == '(' } < link.count { it == ')' }
+        val end = link.lastOrNull() ?: return link
+        val isOver = end in ".,;:!?'*_/" || end == ')' && link.count { it == '(' } < link.count { it == ')' }
         return if (isOver) withoutEnd(link.dropLast(1)) else link
     }
 
@@ -102,6 +127,7 @@ class Shown(private val emulator: TerminalEmulator) {
         const val LONGEST_PICTURE = 16
         val ANSWER = Regex("""  \(([A-Z0-9])\) (.+)""")
         val PICTURE = Regex("""\[Image ([^\]]+)]""")
+        val PATHS = listOf(Regex("""[\p{L}\p{N}._~/+\-@%]+"""), Regex("""[A-Za-z0-9._~/+\-@%]+"""))
         val LINK = Regex("""https?://[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]+""")
     }
 }

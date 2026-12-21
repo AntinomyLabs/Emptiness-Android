@@ -37,6 +37,9 @@ A project is a folder. The conversations in it share its files, and each is a pr
 | Tap | Go to a conversation, or on with an earlier one |
 | Long press | Give it another name, end it, or delete it when it is not open |
 | Long press on a project | Delete it, with its files and conversations |
+| Search, at the bottom | Only the projects and conversations with that in their name |
+
+On a tablet, or a phone that unfolds, the list stays beside the conversation, and `☰` hides it.
 
 A ring marks what is open, and a dot what is at work. When something is done that you are not looking at, a notification shows the beginning of the answer, and you can reply in it.
 
@@ -52,11 +55,17 @@ The button beside the field adds pictures and other files to your next message. 
 
 When the agent asks something, the answers are buttons below the conversation, and in the notification if you are not looking. Where there is little room, as above the keyboard, tap them in the conversation itself.
 
-Tap an address to open it, and a picture to see it whole. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
+Tap an address to open it, and a picture to see it whole. Tap the name of a file, such as one the agent wrote, to open it in another app or share it. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
 
 New output is followed only at the end. Scroll up, and what you read stays where it is until you scroll back, tap `↓` or send something.
 
 The app is light or dark as the phone is. "Appearance" in the menu keeps it at one of the two.
+
+### Files
+
+The projects are in the phone's Files app too, under Emptiness, and in every app where you choose a file. Copy files into a project there, or open what the agent made with any app. The rest of the app's folder, with your sign-in, is not there. A project itself is deleted in the app, which first ends what runs in it.
+
+When the app is on its side, the field and the last lines have the room above the keyboard to themselves.
 
 ### The command line beside it
 
@@ -120,8 +129,9 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Permissions.kt`](app/src/main/java/com/antinomylabs/emptiness/Permissions.kt) | What the person can allow, and how to ask for it |
 | [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) | Notices when the phone has stopped the app |
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
+| [`ProjectsProvider.kt`](app/src/main/java/com/antinomylabs/emptiness/ProjectsProvider.kt) | The projects in the Files app. [`Sharing.kt`](app/src/main/java/com/antinomylabs/emptiness/Sharing.kt) gives single files to other apps |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
-| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt), [`SendButton.kt`](app/src/main/java/com/antinomylabs/emptiness/SendButton.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
+| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`Side.kt`](app/src/main/java/com/antinomylabs/emptiness/Side.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt), [`SendButton.kt`](app/src/main/java/com/antinomylabs/emptiness/SendButton.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
 | [`assets`](app/src/main/assets) | What the model is told about the phone, the command `phone`, and a layout of fastfetch for a narrow screen |
 
 Every build takes the newest Emptiness from GitHub, and the version of the app ends with its commit. To build another one, name where it is and its branch:

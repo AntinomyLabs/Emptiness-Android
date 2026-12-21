@@ -9,7 +9,6 @@ import android.media.AudioAttributes
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -17,10 +16,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.system.Os
 import android.system.OsConstants
-import android.webkit.MimeTypeMap
-import androidx.core.content.FileProvider
 import org.json.JSONObject
-import java.io.File
 import java.util.UUID
 import java.util.concurrent.FutureTask
 import kotlin.concurrent.thread
@@ -98,28 +94,17 @@ class Phone(private val service: SessionService) {
     /** In another app. Android lets this one do so only while it is on the screen, so otherwise the person is asked. */
     private fun open(what: String, terminal: Open?) {
         val address = Uri.parse(what)
-        val view = Intent(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (address.scheme == "http" || address.scheme == "https") {
-            view.setData(address)
-        } else {
-            val file = outside(what)
-            val shared = runCatching { FileProvider.getUriForFile(service, "${service.packageName}.files", file) }
-                .getOrElse { throw IllegalArgumentException("only files in /root/work, /tmp and /sdcard can be opened") }
-            val kind = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
-            view.setDataAndType(shared, kind ?: "text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val view = when (address.scheme) {
+            "http", "https" -> Intent(Intent.ACTION_VIEW, address)
+            else -> Sharing.view(service, service.debian.file(what))
+                ?: throw IllegalArgumentException("only files in /root/work, /tmp and /sdcard can be opened")
         }
+        view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (service.viewer != null) {
             service.startActivity(view)
         } else {
             service.tell(service.getString(R.string.tap_to_open, what.removePrefix("/root/work/")), terminal, view)
         }
-    }
-
-    /** A file of Debian as the app knows it. Only those in `res/xml/shared.xml` are ever given to another app. */
-    private fun outside(path: String) = when {
-        path.startsWith("/root/") -> File(service.debian.home, path.removePrefix("/root/"))
-        path.startsWith("/sdcard/") -> File(Environment.getExternalStorageDirectory(), path.removePrefix("/sdcard/"))
-        else -> File(service.debian.system, path)
     }
 
     private companion object {

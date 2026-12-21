@@ -10,4 +10,7 @@
     <dimen name="title">20sp</dimen>
     <!-- As thick as the lines that the terminal draws. -->
     <dimen name="line">1dp</dimen>
+
+    <!-- The list of projects and conversations. -->
+    <dimen name="sidebar">310dp</dimen>
 </resources>

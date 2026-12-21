@@ -64,5 +64,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/shared" />
         </provider>
+
+        <!-- The projects in the Files app. Only it may ask, and other apps get what the person chooses there. -->
+        <provider
+            android:name=".ProjectsProvider"
+            android:authorities="${applicationId}.projects"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>
