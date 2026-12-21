@@ -47,7 +47,7 @@ The top of the screen says which project and which conversation you are in. A lo
 
 "Exit" in the menu, or in the notification that stays while something is open, ends everything. Conversations are kept.
 
-Work goes on while you use another app, once you have allowed it under "Permissions" in the settings. Some makers have a second setting for that, with names such as background activity or auto-start. The app notices when the phone has stopped it all the same, tells you for how long, and leads you there.
+Work goes on while you use another app, once you have allowed it under "Permissions" in the settings. Some makers have a second setting for that, with names such as background activity or auto-start. The app notices when the phone has stopped it all the same, tells you for how long, and leads you there. When the phone has ended a conversation in the middle of its work, a notification says so, and sending goes on with it.
 
 ### Writing
 
@@ -117,7 +117,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`parts.sh`](parts.sh) | Prepares Debian and proot |
 | [`Debian.kt`](app/src/main/java/com/antinomylabs/emptiness/Debian.kt) | Unpacks Debian, and starts programs in it |
 | [`Projects.kt`](app/src/main/java/com/antinomylabs/emptiness/Projects.kt) | The projects and conversations on disk |
-| [`Open.kt`](app/src/main/java/com/antinomylabs/emptiness/Open.kt) | A terminal that is open |
+| [`Open.kt`](app/src/main/java/com/antinomylabs/emptiness/Open.kt) | A terminal that is open. [`Program.kt`](app/src/main/java/com/antinomylabs/emptiness/Program.kt) is a program that runs in one |
 | [`Split.kt`](app/src/main/java/com/antinomylabs/emptiness/Split.kt) | The conversation and the command line, one above the other. [`Pane.kt`](app/src/main/java/com/antinomylabs/emptiness/Pane.kt) is one of the two |
 | [`InputLine.kt`](app/src/main/java/com/antinomylabs/emptiness/InputLine.kt) | Makes the phone's field and the input line of Emptiness one. [`Field.kt`](app/src/main/java/com/antinomylabs/emptiness/Field.kt) gives it the same look |
 | [`Shown.kt`](app/src/main/java/com/antinomylabs/emptiness/Shown.kt) | Finds lists, questions and addresses on the screen of a terminal |
@@ -129,7 +129,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Popup.kt`](app/src/main/java/com/antinomylabs/emptiness/Popup.kt) | The menus |
 | [`Notices.kt`](app/src/main/java/com/antinomylabs/emptiness/Notices.kt) | The notifications |
 | [`Permissions.kt`](app/src/main/java/com/antinomylabs/emptiness/Permissions.kt) | What the person can allow, and how to ask for it |
-| [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) | Notices when the phone has stopped the app |
+| [`Awake.kt`](app/src/main/java/com/antinomylabs/emptiness/Awake.kt) | Keeps the phone awake for work. [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) notices when it has stopped the app |
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
 | [`ProjectsProvider.kt`](app/src/main/java/com/antinomylabs/emptiness/ProjectsProvider.kt) | The projects in the Files app. [`Sharing.kt`](app/src/main/java/com/antinomylabs/emptiness/Sharing.kt) gives single files to other apps |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |

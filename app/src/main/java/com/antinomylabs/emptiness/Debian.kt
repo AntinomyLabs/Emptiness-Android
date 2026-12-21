@@ -8,6 +8,7 @@ import android.system.Os
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
+import java.nio.file.Files
 import java.util.TimeZone
 
 /** A program to start, with its arguments, the first of which is its name, and its environment. */
@@ -39,13 +40,18 @@ class Debian(private val context: Context) {
     /** Takes a while. Until it is complete, it does not count as installed. */
     fun install() {
         val unfinished = File(files, "debian.new")
-        remove(unfinished)
-        unfinished.mkdirs()
-        unpack(unfinished)
-        File(unfinished, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
-        File(unfinished, "etc/gitconfig").writeText(GIT)
-        File(unfinished, "sdcard").mkdirs()
-        if (!unfinished.renameTo(system)) throw IOException("$unfinished could not be renamed")
+        listOf(removed, unfinished).forEach(::remove)
+        try {
+            unfinished.mkdirs()
+            unpack(unfinished)
+            File(unfinished, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
+            File(unfinished, "etc/gitconfig").writeText(GIT)
+            File(unfinished, "sdcard").mkdirs()
+            if (!unfinished.renameTo(system)) throw IOException("$unfinished could not be renamed")
+        } catch (e: IOException) {
+            remove(unfinished) // the phone may be full
+            throw e
+        }
     }
 
     private fun unpack(to: File) {
@@ -58,37 +64,49 @@ class Debian(private val context: Context) {
         }
     }
 
-    /** Removes the system with everything that was installed in it. Nothing may run in it any more. */
-    fun uninstall() = remove(system)
+    private val removed = File(files, "debian.old")
+
+    /**
+     * Puts the system aside, with everything that was installed in it. Nothing may run in it any more. The next `install`
+     * removes it: what is only half there would count as installed when the phone ends the app meanwhile.
+     */
+    fun uninstall() {
+        remove(removed)
+        if (installed && !system.renameTo(removed)) throw IOException("$system could not be renamed")
+    }
 
     /** Debian cannot ask Android for these, so it is told whenever they change. */
     fun useNameServers(servers: List<InetAddress>) {
         val lines = servers.filter { !it.isLinkLocalAddress }.map { "nameserver ${it.hostAddress}\n" }
-        if (installed && lines.isNotEmpty()) File(system, "etc/resolv.conf").writeText(lines.joinToString(""))
+        if (!installed || lines.isEmpty()) return
+        val file = File(system, "etc/resolv.conf")
+        runCatching {
+            // Some packages make it a link to what a service would write, and none runs here.
+            if (!file.canWrite() || Files.isSymbolicLink(file.toPath())) file.delete()
+            file.writeText(lines.joinToString(""))
+        }
     }
 
     /**
-     * How to start `command` in a folder of Debian. `only` is the same folder as the app knows it, when the command is to
-     * see nothing of what lies beside it. `phone` is where the app listens.
+     * How to start `command` in a folder of a project. `only` is the project as the app knows it, when the command is to see
+     * nothing of what lies beside it. `phone` is where the app listens.
      */
-    fun start(command: List<String>, folder: String, only: File?, phone: String): Start {
+    fun start(command: List<String>, folder: String, project: String, only: File?, phone: String): Start {
         val programs = context.applicationInfo.nativeLibraryDir // another one after every update
         val temporary = File(files, "tmp").apply { mkdirs() }
         val libraries = File(files, "lib").apply { mkdirs() }
-        link("$programs/libtalloc.so", File(libraries, "libtalloc.so.2")) // the name proot looks for
-        val own = File(system, "usr/local/bin/phone")
-        context.assets.open("phone").use { from -> own.outputStream().use(from::copyTo) }
-        own.setExecutable(true)
-        val narrow = File(system, "etc/fastfetch/config.jsonc")
-        if (!narrow.exists()) {
-            narrow.parentFile?.mkdirs()
-            context.assets.open("fastfetch.jsonc").use { from -> narrow.outputStream().use(from::copyTo) }
-        }
-        // Here Emptiness keeps files for /undo, with no settings but those in the store itself.
-        val store = File(home, ".emptiness/files.git/config")
-        if (!store.exists()) {
-            store.parentFile?.mkdirs()
-            store.writeText(GIT)
+        // When the phone is full, or somebody has changed the system, the terminal says what is missing.
+        runCatching {
+            link("$programs/libtalloc.so", File(libraries, "libtalloc.so.2")) // the name proot looks for
+            give("phone", File(system, "usr/local/bin/phone")).setExecutable(true)
+            val narrow = File(system, "etc/fastfetch/config.jsonc")
+            if (!narrow.exists()) give("fastfetch.jsonc", narrow)
+            // Here Emptiness keeps files for /undo, with no settings but those in the store itself.
+            val store = File(home, ".emptiness/files.git/config")
+            if (!store.exists()) {
+                store.parentFile?.mkdirs()
+                store.writeText(GIT)
+            }
         }
 
         val folders = listOf(
@@ -100,8 +118,8 @@ class Debian(private val context: Context) {
             "$home:/root",
             "$programs/libemptiness.so:/usr/local/bin/emptiness",
         ) + if (only == null) emptyList() else listOf(
-            "$CLOSED:${File(folder).parent}",
-            "$only:$folder!", // proot takes one `!` off the end, which could be one of the name
+            "$CLOSED:${File(project).parent}",
+            "$only:$project!", // proot takes one `!` off the end, which could be one of the name
         )
         val inside = listOf(
             "HOME=/root",
@@ -131,6 +149,16 @@ class Debian(private val context: Context) {
     private fun mayMove() =
         ValueAnimator.areAnimatorsEnabled() && !context.getSystemService(PowerManager::class.java).isPowerSaveMode
 
+    /** Puts a file of the app into the system, unless it is there already. */
+    private fun give(name: String, to: File): File {
+        val wanted = context.assets.open(name).use { it.readBytes() }
+        if (to.isFile && to.readBytes().contentEquals(wanted)) return to
+        to.parentFile?.mkdirs()
+        to.delete()
+        to.writeBytes(wanted)
+        return to
+    }
+
     private fun link(to: String, from: File) {
         if (runCatching { Os.readlink(from.path) }.getOrNull() == to) return
         from.delete()
@@ -139,7 +167,7 @@ class Debian(private val context: Context) {
 
     /** Variables the person wants programs to have, such as another server: a file with one `NAME=value` a line. */
     private fun ownVariables() =
-        File(home, "environment").takeIf { it.exists() }?.readLines().orEmpty().filter { Regex("""\w+=.*""").matches(it) }
+        runCatching { File(home, "environment").readLines() }.getOrDefault(emptyList()).filter { Regex("""\w+=.*""").matches(it) }
 
     private companion object {
         /**

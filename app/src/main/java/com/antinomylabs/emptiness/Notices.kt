@@ -42,7 +42,9 @@ class Notices(private val context: Context) {
     }
 
     /** The person has seen it, or it is no longer there. */
-    fun remove(open: Open) = manager.cancel(open.terminal.mHandle, 2)
+    fun remove(open: Open) = remove(open.terminal.mHandle)
+
+    fun remove(terminal: String) = manager.cancel(terminal, 2)
 
     /** Something a command wants the person to know. A tap leads to `view`, if there is one. */
     fun tell(text: String, from: Open?, view: Intent?) =

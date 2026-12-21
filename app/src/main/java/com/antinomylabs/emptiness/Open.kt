@@ -1,12 +1,14 @@
 package com.antinomylabs.emptiness
 
+import android.os.Handler
+import android.os.Looper
 import android.system.Os
 import android.system.OsConstants
 import com.termux.terminal.TerminalSession
 import java.io.File
 
 /** A terminal that is open: Emptiness in a conversation, or the person's own command line. */
-class Open(val project: String, val isShell: Boolean, start: Start, folder: File, client: SessionClient) {
+class Open(val project: String, val isShell: Boolean, start: Start, folder: File, client: SessionClient, was: Conversation?) {
     val terminal = TerminalSession(start.program, folder.path, start.arguments, start.environment, SCROLLBACK, client)
 
     /** Emptiness says in the title of the terminal that it is at work. */
@@ -14,6 +16,12 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
 
     /** It waits for the answer to a question. */
     val asks get() = !isShell && terminal.title?.startsWith("?") == true
+
+    /** Emptiness does not listen yet, and what it is told would be lost. */
+    val isStarting get() = !isShell && terminal.isRunning && terminal.title == null
+
+    /** It ended by itself, and not as it should: something went wrong, or the phone has ended it. */
+    val failed get() = !terminal.isRunning && terminal.exitStatus != 0 && !isEnding
 
     /** It is done, or has a question, and nobody has looked since. */
     var isNews = false
@@ -24,13 +32,15 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     /** When the last work began, or that which goes on. */
     var began = 0L
         private set
+    private var started = false
     private var worked = false
     private var asked = false
 
-    /** Whether work began or ended with this title, or a question. */
+    /** Whether work began or ended with this title, or a question. The first one says that Emptiness is there. */
     fun onTitle(): Boolean {
         if (works && !worked) began = System.currentTimeMillis()
-        val changed = works != worked || asks != asked
+        val changed = !started || works != worked || asks != asked
+        started = true
         worked = works
         asked = asks
         return changed
@@ -47,12 +57,20 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
         // Before it has given the terminal a title, it would not understand.
         if (isShell || looks == watched || terminal.title == null || !terminal.isRunning) return
         watched = looks
-        terminal.write(if (looks) "\u001b[I" else "\u001b[O")
+        terminal.write(focus)
     }
+
+    private val focus get() = if (watched) "\u001b[I" else "\u001b[O"
 
     private val shown get() = terminal.emulator?.let(::Shown)
 
     fun question(): Question? = if (asks) shown?.question() else null
+
+    /** A list is open, such as that of the models. Its keys are those of the input line, which is not there meanwhile. */
+    val lists get() = !isShell && shown?.hasList == true
+
+    /** Nothing else is in the place of the line. */
+    val takesCommands get() = !isShell && !isStarting && !asks && !lists
 
     /** Answers the question with this text, if it is still there. */
     fun answer(question: String, key: Char): Boolean {
@@ -72,13 +90,16 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     fun stepsTo(row: Int): Int? = if (isShell) null else shown?.stepsTo(row)
 
     /** Writes into the line. What that held, such as a message that `/undo` took back, makes place. */
-    fun write(text: String) {
+    fun write(words: String) {
         if (!isShell) terminal.write(InputLine.CLEAR)
-        when {
-            '\n' in text -> terminal.emulator?.paste(text)
-            // The terminal takes no text for a mistake, and would end the app. Files can come without one.
-            text.isNotEmpty() -> terminal.write(text)
-        }
+        // The terminal takes no text for a mistake, and would end the app. Files can come without one.
+        val text = words.plain().ifEmpty { return }
+        // Key by key, `?` or a tab would do something. But only what is typed after `!` is a command, and an editor in the
+        // command line waits for keys.
+        val isTyped = if (isShell) '\t' !in text else text.startsWith("!")
+        if (isTyped && '\n' !in text) terminal.write(text) else terminal.emulator?.paste(text)
+        // Or the Enter key would take a name from the list for the last word, when that begins with `@`.
+        if (!isShell && '@' in text.takeLastWhile { !it.isWhitespace() }) terminal.write(" ")
     }
 
     /** Sends what is in the line, and files, named by where Debian has them. With nothing, it is the Enter key. */
@@ -89,7 +110,15 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
             terminal.emulator?.paste("'$file'")
         }
         terminal.write("\r")
+        if (!isShell) PUSHES_MS.forEach { later.postDelayed(push, it) }
     }
+
+    /**
+     * Emptiness reads a thousand letters at once, and those that are left only when more come. The end of a long message
+     * would wait there. So it is told again what it knows already.
+     */
+    private val push = Runnable { if (terminal.isRunning) terminal.write(focus) }
+    private val later = Handler(Looper.getMainLooper())
 
     /**
      * When the window becomes lower, parts of the first picture of Emptiness stay behind. It is drawn anew then, but only
@@ -105,11 +134,11 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
         if (title >= 0 && isLast) terminal.write("\u000c")
     }
 
-    /** Whether a program runs in here. proot traces all of them. */
-    fun holds(process: File): Boolean {
-        val status = runCatching { File(process, "status").readText() }.getOrDefault("")
-        return terminal.pid > 0 && "TracerPid:\t${terminal.pid}\n" in status
-    }
+    /** Whether a program runs in here. */
+    fun holds(program: Program) = terminal.pid > 0 && program.tracer == terminal.pid
+
+    /** What each program here has taken of the processor. */
+    fun used(): Map<Int, Long> = (Program.all().filter(::holds) + Program(terminal.pid)).associate { it.id to it.used }
 
     /** The person wanted it to end. */
     var isEnding = false
@@ -119,23 +148,29 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     fun end() {
         isEnding = true
         // On this signal proot ends all that runs in it. On most others it does nothing.
-        if (terminal.isRunning && terminal.pid > 0) Os.kill(terminal.pid, OsConstants.SIGQUIT)
+        if (terminal.isRunning && terminal.pid > 0) runCatching { Os.kill(terminal.pid, OsConstants.SIGQUIT) }
     }
 
     /**
      * The conversation that is open here. The person can go to another one with `/new` or `/resume`, so it is found by the
      * file that Emptiness keeps locked.
      */
-    fun conversation(): String? {
-        if (isShell || terminal.pid <= 0) return null
-        val mine = File("/proc").listFiles { file -> file.name.all(Char::isDigit) }.orEmpty().filter(::holds)
-        return mine.flatMap { File(it, "fd").listFiles().orEmpty().toList() }.firstNotNullOfOrNull { file ->
-            runCatching { Os.readlink(file.path) }.getOrNull()?.let(LOCK::find)?.groupValues?.get(1)
-        }
-    }
+    fun conversation(): String? = if (isShell) null else conversations().firstOrNull()?.also { last = it }
+
+    /** The person can have begun Emptiness in the command line, too. */
+    fun conversations(): List<String> =
+        Program.all().filter(::holds).flatMap(Program::files).mapNotNull { LOCK.find(it)?.groupValues?.get(1) }
+
+    /** The one that was open here when that was looked up last. After the end nothing else says it. */
+    @Volatile var last = was?.id
+        private set
 
     private companion object {
         const val SCROLLBACK = 5_000
+        val PUSHES_MS = longArrayOf(50, 150, 400, 1000, 2000)
         val LOCK = Regex("""/sessions/([^/]+)/\.state/lock$""")
     }
 }
+
+/** Without the signs that a terminal takes for keys, such as the one for Enter. Another app can have put them there. */
+fun String.plain() = replace("\r\n", "\n").replace('\r', '\n').filter { it == '\n' || it == '\t' || !it.isISOControl() }

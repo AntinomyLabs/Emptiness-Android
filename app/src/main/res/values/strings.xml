@@ -103,4 +103,10 @@
     <string name="conversations_news">Projects and conversations. Something new waits there</string>
     <string name="to_message">To the message before</string>
     <string name="preferences">Settings</string>
+    <string name="choose_first">Choose from the list first, or close it with ESC.</string>
+    <string name="still_open">It is open. End it first.</string>
+    <string name="copying">Copying…</string>
+    <string name="broke_off">It has stopped before it was done. Open the conversation to go on.</string>
+    <string name="not_attached">The picture could not be saved. The phone may be full.</string>
+    <string name="not_shared">This cannot be read here</string>
 </resources>

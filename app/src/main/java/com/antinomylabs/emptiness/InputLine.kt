@@ -9,6 +9,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import com.termux.view.TerminalView
+import kotlin.math.max
 
 /**
  * Emptiness has an input line in the terminal, and the phone has a field below it. The person writes in the field, where
@@ -33,6 +34,9 @@ class InputLine(
     /** Emptiness is about to complete the command. */
     private var completes = false
 
+    /** A command was sent. Emptiness leaves it in the line when it wants the rest, as the question after `/btw`. */
+    private var sent = false
+
     /** Emptiness asks for a key. */
     var isSecret = false
         private set
@@ -49,6 +53,7 @@ class InputLine(
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(text: Editable?) {
+                if (!text.isNullOrEmpty()) sent = false
                 copy()
                 onWrite()
             }
@@ -68,8 +73,9 @@ class InputLine(
         }
         copied = ""
         open = other
-        hide(false)
         field.setHint(if (other.isShell) R.string.command else R.string.message)
+        hide(asksForKey())
+        if (field.text.isNotEmpty() && other.draft.isNotEmpty()) field.append("\n")
         field.append(other.draft)
         other.draft = ""
         copy()
@@ -88,8 +94,11 @@ class InputLine(
         // A command is there already, and perhaps the person has chosen another one from the list.
         if (!isCommand && (text.isNotEmpty() || files.isNotEmpty())) open.write(text)
         open.send(files)
+        // With a space at its end, it could not be told from what is still there.
+        val wasCommand = isCommand && !copied.endsWith(' ')
         copied = ""
         field.text.clear()
+        sent = wasCommand
     }
 
     /** After Tab. What Emptiness makes of the command then has to be in the field too. */
@@ -99,9 +108,9 @@ class InputLine(
 
     fun onOutput() {
         if (open !== above) return
-        hide(text()?.startsWith(KEY) == true)
+        hide(asksForKey())
         val line = line() ?: return
-        if (!completes || line == copied || !line.startsWith("/")) return
+        if (line == copied || !line.startsWith("/") || !completes && !(sent && line.endsWith(' '))) return
         completes = false
         copied = line
         field.setText(line)
@@ -112,20 +121,26 @@ class InputLine(
         val session = open?.takeIf { !it.isShell }?.terminal ?: return
         // Chinese keyboards have a wide one.
         val text = field.text.toString().let { if (it.startsWith("／")) "/" + it.drop(1) else it }
-        val wanted = if (text.startsWith("/") && '\n' !in text) text else ""
+        val wanted = if (text.startsWith("/") && text.none(Char::isISOControl)) text else ""
         if (wanted == copied) return
         scroll.toEnd() // where Emptiness shows those that fit
         when {
             isCommand && wanted.startsWith(copied) -> session.write(wanted.removePrefix(copied))
-            copied.startsWith(wanted) -> session.write("\u007f".repeat(copied.length - wanted.length))
+            // Emptiness counts whole signs, and some are made of several letters.
+            copied.startsWith(wanted) && copied.drop(wanted.length).all { it.code < 0x80 } ->
+                session.write("\u007f".repeat(copied.length - wanted.length))
             else -> session.write(CLEAR + wanted)
         }
         copied = wanted
     }
 
+    private fun asksForKey() = open === above && text()?.startsWith(KEY) == true
+
     /** Shows points in the place of a key, and tells the keyboard that this is nothing to learn from. */
     private fun hide(secret: Boolean) {
         if (secret == isSecret) return
+        // Or a key that was not sent would be there to read, as a message.
+        if (isSecret) field.text.clear()
         isSecret = secret
         field.transformationMethod = if (secret) PasswordTransformationMethod.getInstance() else null
         field.setRawInputType(if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else usualType)
@@ -144,8 +159,8 @@ class InputLine(
     private fun line(): String? {
         val text = text() ?: return null
         if (EMPTY.any(text::startsWith)) return ""
-        val length = above!!.terminal.emulator.cursorCol - PROMPT.length
-        return text.padEnd(length).take(length)
+        val width = above!!.terminal.emulator.cursorCol - PROMPT.length
+        return text.take(text.letterAt(width)) + " ".repeat(max(0, width - text.columns))
     }
 
     private fun rowBelowQuestion(): Int? {
@@ -158,7 +173,7 @@ class InputLine(
 
     /** Before every picture, because the line moves with whatever is above it. */
     private fun place() {
-        if (above?.isDrawing == true) return
+        if (above?.isDrawing == true || terminal.mEmulator == null) return
         val line = line()
         val copied = if (open === above) copied else ""
         isCovered = line != null && (line.isEmpty() && copied.isEmpty() || line == copied)
@@ -171,8 +186,11 @@ class InputLine(
     }
 
     companion object {
-        /** Removes 30 lines from the end: what is before the cursor, then the line break. Escape would stop the work. */
-        val CLEAR = "\u0005" + "\u0015\u007f".repeat(30)
+        /**
+         * Removes 300 lines from the end: what is before the cursor, then the line break. Escape would stop the work. Many
+         * more would not be read at once, see `Open.push`.
+         */
+        val CLEAR = "\u0005" + "\u0015\u007f".repeat(300)
         const val PROMPT = "› "
         private const val KEY = "Paste it here"
         private val EMPTY = listOf("Describe a task", "Add a message", KEY)

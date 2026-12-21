@@ -23,7 +23,7 @@ awk -F '"' '/^const ID: &str = / { id = $2 } /fn name\(&self\)/ { getline; print
 }
 
 commit=$(git -C parts/agent rev-parse --short=7 HEAD)
-if [ "$commit" != "$(cat parts/agent-commit 2> /dev/null)" ]; then
+if [ ! -f parts/lib/arm64-v8a/libemptiness.so ] || [ "$commit" != "$(cat parts/agent-commit 2> /dev/null)" ]; then
     docker run --rm --cpus "${CPUS:-0}" -v "$PWD/parts/agent":/src:ro -v "$PWD/parts":/out \
         -v emptiness-android-build:/build rust:1-alpine sh /src/scripts/build-linux.sh inside
     mkdir -p parts/lib/arm64-v8a

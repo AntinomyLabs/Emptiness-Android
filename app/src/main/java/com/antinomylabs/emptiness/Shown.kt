@@ -25,6 +25,8 @@ class Shown(private val emulator: TerminalEmulator) {
         keys - entries.size until keys
     }
 
+    val hasList get() = !list.isEmpty()
+
     /** Only the chosen entry is filled from one side to the other. */
     private fun isChosen(row: Int) = listOf(0, emulator.mColumns - 1)
         .all { TextStyle.decodeBackColor(screen.getStyleAt(row, it)) != TextStyle.COLOR_INDEX_BACKGROUND }
@@ -53,7 +55,7 @@ class Shown(private val emulator: TerminalEmulator) {
         while (named > rows.first && row - named <= LONGEST_PICTURE && isPoints(text(named))) named--
         val names = PICTURE.findAll(text(named))
         if (named < row) return names.firstOrNull()?.groupValues?.get(1)
-        val tapped = letterAt(text(row), column)
+        val tapped = text(row).letterAt(column)
         return names.firstOrNull { tapped in it.range }?.groupValues?.get(1)
     }
 
@@ -89,7 +91,7 @@ class Shown(private val emulator: TerminalEmulator) {
             val text = text(one).let { if (one < last && it.endsWith(' ') && startsWide(text(one + 1))) it.dropLast(1) else it }
             // What goes on begins as far in as the text it belongs to.
             val words = if (one == first) text else text.trimStart()
-            if (one == row) tapped = joined.length + letterAt(text, column) - (text.length - words.length)
+            if (one == row) tapped = joined.length + text.letterAt(column) - (text.length - words.length)
             joined.append(words)
         }
         return joined.toString() to tapped
@@ -99,22 +101,11 @@ class Shown(private val emulator: TerminalEmulator) {
     private fun goesOn(row: Int): Boolean {
         val next = text(row + 1)
         if (next.isBlank()) return false
-        val width = widthOf(text(row))
+        val width = text(row).columns
         return width == emulator.mColumns || width == emulator.mColumns - 1 && startsWide(next)
     }
 
     private fun startsWide(text: String) = text.isNotEmpty() && WcWidth.width(text.codePointAt(0)) == 2
-
-    private fun widthOf(text: String) = text.codePoints().map(WcWidth::width).sum()
-
-    /** Which letter of a row stands in a column. Chinese ones take two. */
-    private fun letterAt(text: String, column: Int): Int {
-        var width = 0
-        return text.indices.firstOrNull { i ->
-            if (!text[i].isLowSurrogate()) width += WcWidth.width(text.codePointAt(i))
-            width > column
-        } ?: text.length
-    }
 
     /** Without what belongs to the sentence around it. */
     private fun withoutEnd(link: String): String {
@@ -135,4 +126,16 @@ class Shown(private val emulator: TerminalEmulator) {
         val PATHS = listOf(Regex("""[\p{L}\p{N}._~/+\-@%]+"""), Regex("""[A-Za-z0-9._~/+\-@%]+"""))
         val LINK = Regex("""https?://[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]+""")
     }
+}
+
+/** How many columns of a terminal it takes. */
+val String.columns get() = codePoints().map(WcWidth::width).sum()
+
+/** Which letter of a row stands in a column. Chinese ones take two. */
+fun String.letterAt(column: Int): Int {
+    var width = 0
+    return indices.firstOrNull { i ->
+        if (!this[i].isLowSurrogate()) width += WcWidth.width(codePointAt(i))
+        width > column
+    } ?: length
 }

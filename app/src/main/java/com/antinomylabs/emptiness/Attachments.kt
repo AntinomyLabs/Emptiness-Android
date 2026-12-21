@@ -3,7 +3,10 @@ package com.antinomylabs.emptiness
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BlendMode
+import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -16,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -30,29 +34,27 @@ import kotlin.math.min
 class Attachments(private val row: LinearLayout) {
     /** Copies wait here, in the folders that they will have in the project. Which project that is, the message decides. */
     private val waiting = File(row.context.cacheDir, "attached")
-    private val files = mutableListOf<File>()
+    private val items = mutableListOf<Item>()
 
     /** Of a small picture. */
     private val side = pixels(56)
 
-    private var copies = 0
-
     /** Something is still being copied. The message has to wait for it. */
-    val isBusy get() = copies > 0
-    val isEmpty get() = files.isEmpty()
+    val isBusy get() = items.any { it.file == null }
+    val isEmpty get() = items.isEmpty()
     var onChange: () -> Unit = {}
 
     fun add(addresses: List<Uri>) {
         val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMdd-HHmmss"))
-        copies += addresses.size
+        val coming = addresses.map { Item() }
         onChange()
         thread {
-            addresses.forEachIndexed { i, address ->
-                val result = runCatching { copyPicture(address, "$time-${i + 1}.jpg") ?: copyFile(address) }
+            for ((i, item) in coming.withIndex()) {
+                if (item.isOut) continue
+                val result = runCatching { copyPicture(addresses[i], "$time-${i + 1}.jpg") ?: copyFile(addresses[i]) }
                 row.post {
-                    copies--
-                    result.onSuccess(::show)
-                    result.onFailure(::tell)
+                    result.onSuccess { if (item.isOut) it.delete() else item.show(it) }
+                    result.onFailure { if (!item.isOut) item.takeOut().also { _ -> tell(it) } }
                     onChange()
                 }
             }
@@ -60,19 +62,28 @@ class Attachments(private val row: LinearLayout) {
     }
 
     /** For when the screen is built anew, as when it becomes dark. */
-    fun names(): Array<String> = files.map { it.path }.toTypedArray()
+    fun names(): Array<String> = items.mapNotNull { it.file?.path }.toTypedArray()
+
+    /** The person leaves the screen for good, but perhaps only to look something up. */
+    fun keep() {
+        left = names()
+    }
 
     /** Without names, nothing is left of what was never sent. */
     fun restore(names: Array<String>?) {
-        if (names == null) remove(waiting) else names.map(::File).filter { it.exists() }.forEach(::show)
+        val there = names ?: left
+        left = null
+        if (there == null) remove(waiting) else there.map(::File).filter { it.exists() }.forEach { Item().show(it) }
     }
 
     /** Moves them into a project, and returns where they are in it. After that the row is empty. */
-    fun moveTo(project: File): List<String> = files.mapNotNull { file ->
-        val place = free(File(project, file.relativeTo(waiting).path))
+    fun moveTo(project: File): List<String> = items.mapNotNull { it.file }.mapNotNull { file ->
+        // The project can have a file with the name of the folder.
+        val folder = File(project, file.parentFile!!.name).takeIf { it.isDirectory || it.mkdirs() } ?: project
+        val place = free(File(folder, file.name))
         runCatching { Files.move(file.toPath(), place.toPath()) }.onFailure(::tell).map { place.relativeTo(project).path }.getOrNull()
     }.also {
-        files.clear()
+        items.clear()
         row.removeAllViews()
     }
 
@@ -88,11 +99,18 @@ class Attachments(private val row: LinearLayout) {
                 val scale = max(width, height).coerceAtLeast(LONGEST_SIDE) / LONGEST_SIDE.toFloat()
                 decoder.setTargetSize(max(1, (width / scale).toInt()), max(1, (height / scale).toInt()))
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                // What can be seen through would become black, and with it the dark words of a drawing.
+                decoder.setPostProcessor { canvas ->
+                    canvas.drawColor(Color.WHITE, BlendMode.DST_OVER)
+                    PixelFormat.OPAQUE
+                }
             }
         }.getOrNull() ?: return null // a drawing, perhaps, which the model can read as text
         val file = free(File(waiting, "$PICTURES/$name"))
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-        return file
+        val isWhole = file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        if (isWhole) return file
+        file.delete()
+        throw IOException(row.context.getString(R.string.not_attached))
     }
 
     private fun copyFile(address: Uri): File {
@@ -119,30 +137,49 @@ class Attachments(private val row: LinearLayout) {
         return (sequenceOf(wanted) + others).first { !it.exists() }
     }
 
-    private fun show(file: File) {
-        val isPicture = file.parentFile?.name == PICTURES
-        val shown = if (isPicture) small(file) else label(file)
-        shown.contentDescription = file.name
-        if (isPicture) shown.setOnClickListener { look(file) }
-        val item = View.inflate(row.context, R.layout.attached, null) as FrameLayout
-        val size = if (isPicture) side else WRAP_CONTENT
-        item.addView(shown, 0, FrameLayout.LayoutParams(size, size))
-        item.findViewById<View>(R.id.remove).run {
-            contentDescription = context.getString(R.string.remove, file.name)
-            setOnClickListener {
-                files -= file
-                file.delete()
-                row.removeView(item)
+    /** One of them. It has no file until that is copied, which can take long from a server. */
+    private inner class Item {
+        private val view = View.inflate(row.context, R.layout.attached, null) as FrameLayout
+        var file: File? = null
+            private set
+
+        @Volatile var isOut = false
+            private set
+
+        init {
+            put(label(row.context.getString(R.string.copying)), row.context.getString(R.string.copying), WRAP_CONTENT)
+            view.findViewById<View>(R.id.remove).setOnClickListener {
+                takeOut()
                 onChange()
             }
+            items += this
+            row.addView(view)
         }
-        files += file
-        row.addView(item)
+
+        fun show(copy: File) {
+            file = copy
+            view.removeViewAt(0)
+            if (copy.parentFile?.name != PICTURES) return put(label(copy.name), copy.name, WRAP_CONTENT)
+            put(small(copy).apply { setOnClickListener { look(copy) } }, copy.name, side)
+        }
+
+        private fun put(shown: View, name: String, size: Int) {
+            shown.contentDescription = name
+            view.addView(shown, 0, FrameLayout.LayoutParams(size, size))
+            view.findViewById<View>(R.id.remove).contentDescription = view.context.getString(R.string.remove, name)
+        }
+
+        fun takeOut() {
+            isOut = true
+            items -= this
+            file?.delete()
+            row.removeView(view)
+        }
     }
 
     private fun look(picture: File) = thread {
         val whole = PictureView.read(picture)
-        row.post { if (whole != null) PictureView.show(row.context, whole, picture.name) }
+        row.post { if (whole != null && row.isAttachedToWindow) PictureView.show(row.context, whole, picture.name) }
     }
 
     /** In the size that it has for the model, a picture would take seven megabytes of memory. */
@@ -158,10 +195,13 @@ class Attachments(private val row: LinearLayout) {
 
     private fun pixels(size: Int) = (size * row.resources.displayMetrics.density).toInt()
 
-    private fun label(file: File): View =
-        (View.inflate(row.context, R.layout.attachment, null) as TextView).apply { text = file.name }
+    private fun label(name: String): View =
+        (View.inflate(row.context, R.layout.attachment, null) as TextView).apply { text = name }
 
     companion object {
+        /** What was in the row of a screen that is gone. */
+        private var left: Array<String>? = null
+
         private const val LONGEST_SIDE = 1568
         private const val LONGEST_NAME = 80 // of three bytes each, and 255 bytes are what a file may have
         private const val PICTURES = "images"
@@ -178,10 +218,20 @@ class Attachments(private val row: LinearLayout) {
         fun pickFiles(): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
 
-        /** What was picked, or shared. Only what its owner hands out: the path of a file could be one of this app. */
-        fun given(intent: Intent): List<Uri> {
-            val several = intent.clipData?.let { clip -> List(clip.itemCount, clip::getItemAt) }.orEmpty().mapNotNull(ClipData.Item::getUri)
-            return several.ifEmpty { listOfNotNull(intent.data) }.filter { it.scheme == "content" }
+        fun picked(answer: Intent): List<Uri> {
+            val several = answer.clipData?.let { clip -> List(clip.itemCount, clip::getItemAt) }.orEmpty().mapNotNull(ClipData.Item::getUri)
+            return several.ifEmpty { listOfNotNull(answer.data) }.filter { it.scheme == "content" }
         }
+
+        /**
+         * What another app shares. With a page, there can be a small picture of it elsewhere, which is not meant. Only what
+         * its owner hands out: the path of a file could be one of this app.
+         */
+        @Suppress("DEPRECATION") // what came after it is not in Android 11
+        fun shared(intent: Intent): List<Uri> = when (val stream = intent.extras?.get(Intent.EXTRA_STREAM)) {
+            is Uri -> listOf(stream)
+            is List<*> -> stream.filterIsInstance<Uri>()
+            else -> emptyList()
+        }.filter { it.scheme == "content" }
     }
 }

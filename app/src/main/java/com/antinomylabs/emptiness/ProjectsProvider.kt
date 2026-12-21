@@ -21,6 +21,7 @@ import java.io.FileNotFoundException
 class ProjectsProvider : DocumentsProvider() {
     private val home by lazy { File(context!!.filesDir, "home") }
     private val work by lazy { File(home, TOP) }
+    private val projects by lazy { Projects(context!!, home) }
 
     override fun onCreate() = true
 
@@ -44,7 +45,8 @@ class ProjectsProvider : DocumentsProvider() {
     }
 
     override fun openDocument(id: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor =
-        ParcelFileDescriptor.open(file(id), ParcelFileDescriptor.parseMode(mode))
+        // To open a pipe would never end.
+        ParcelFileDescriptor.open(file(id).takeIf { it.isFile } ?: throw FileNotFoundException(id), ParcelFileDescriptor.parseMode(mode))
 
     /** The picture itself: the Files app makes it smaller. */
     override fun openDocumentThumbnail(id: String, size: Point?, signal: CancellationSignal?) =
@@ -56,11 +58,13 @@ class ProjectsProvider : DocumentsProvider() {
         val isFolder = kind == Document.MIME_TYPE_DIR
         if (folder == work) {
             if (!isFolder) throw UnsupportedOperationException("A file belongs in a project")
-            val projects = Projects(context!!, home)
             return id(projects.folder(projects.create(wanted))).also { changed(parent) }
         }
-        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(kind)
+        // Many files of a program have none, such as `Makefile`.
+        val extension = if (kind in NAMELESS) null else MimeTypeMap.getSingleton().getExtensionFromMimeType(kind)
         val name = wanted.replace('/', '-').let { if (isFolder || extension == null || '.' in it) it else "$it.$extension" }
+        // A project that is copied here can have a note of its own for the model.
+        File(folder, name).takeIf(projects::isNote)?.let { return id(it) }
         val file = free(folder, name)
         if (!(if (isFolder) file.mkdir() else file.createNewFile())) throw FileNotFoundException("${file.name} cannot be made")
         changed(parent)
@@ -69,6 +73,7 @@ class ProjectsProvider : DocumentsProvider() {
 
     override fun renameDocument(id: String, wanted: String): String {
         val file = changeable(id)
+        if (wanted == file.name) return id
         val renamed = free(file.parentFile!!, wanted.replace('/', '-'))
         if (!file.renameTo(renamed)) throw FileNotFoundException("${file.name} cannot be renamed")
         changed(id(file.parentFile!!))
@@ -78,10 +83,13 @@ class ProjectsProvider : DocumentsProvider() {
     override fun deleteDocument(id: String) {
         val file = changeable(id)
         if (file.isDirectory) remove(file) else file.delete()
+        if (file.exists()) throw FileNotFoundException("${file.name} cannot be deleted")
         changed(id(file.parentFile!!))
     }
 
-    override fun isChildDocument(parent: String, id: String) = id.startsWith("$parent/")
+    /** An app that was given one folder may have what is in it, and not what a link there leads to. */
+    override fun isChildDocument(parent: String, id: String) =
+        runCatching { file(id).canonicalPath.startsWith(file(parent).canonicalPath + "/") }.getOrDefault(false)
 
     private fun MatrixCursor.include(file: File) {
         val isProject = file == work || file.parentFile == work
@@ -100,12 +108,17 @@ class ProjectsProvider : DocumentsProvider() {
 
     private fun file(id: String): File {
         val file = File(home, id)
-        if (id != TOP && !id.startsWith("$TOP/") || !isInside(file)) throw FileNotFoundException(id)
+        val steps = id.split('/')
+        val isPath = steps.first() == TOP && steps.none { it.isEmpty() || it == "." || it == ".." }
+        if (!isPath || !isInside(file) || file != work && !file.exists()) throw FileNotFoundException(id)
         return file
     }
 
-    /** A link could lead out of the projects. */
-    private fun isInside(file: File) = file.canonicalPath.let { it == work.canonicalPath || it.startsWith(work.canonicalPath + "/") }
+    /** A link could lead out of the projects. The folder with all of them could be made one, too. */
+    private fun isInside(file: File): Boolean {
+        val top = home.canonicalPath + "/" + TOP
+        return file.canonicalPath.let { it == top || it.startsWith("$top/") }
+    }
 
     private fun changeable(id: String) = file(id).takeIf { it.parentFile != work && it != work }
         ?: throw UnsupportedOperationException("A project is deleted in the app")
@@ -125,6 +138,7 @@ class ProjectsProvider : DocumentsProvider() {
 
     private companion object {
         const val TOP = "work"
+        val NAMELESS = listOf("text/plain", "application/octet-stream")
         val ROOT = arrayOf(Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_ICON, Root.COLUMN_FLAGS)
         val DOCUMENT = arrayOf(
             Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE,

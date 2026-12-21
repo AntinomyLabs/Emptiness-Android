@@ -58,6 +58,7 @@ class PictureView(context: Context) : ImageView(context) {
     })
 
     init {
+        gestures.setIsLongpressEnabled(false) // after one, a finger could no longer move the picture
         scaleType = ScaleType.MATRIX
         setBackgroundColor(Color.BLACK)
     }

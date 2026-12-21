@@ -45,9 +45,9 @@ for name in proot libtalloc libandroid-shmem; do
     echo "$name $(field Version)"
 done
 cd /tmp/termux/data/data/com.termux/files/usr
-cp bin/proot /out/lib/arm64-v8a/libproot.so
 cp libexec/proot/loader /out/lib/arm64-v8a/libproot_loader.so
 cp lib/libtalloc.so.2 /out/lib/arm64-v8a/libtalloc.so
 cp lib/libandroid-shmem.so /out/lib/arm64-v8a/
+cp bin/proot /out/lib/arm64-v8a/libproot.so # the last one: build.sh looks for it
 chmod 755 /out/lib/arm64-v8a/*.so
 ls -l /out/assets /out/lib/arm64-v8a

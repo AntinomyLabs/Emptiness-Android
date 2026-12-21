@@ -57,15 +57,20 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private val listMenu = ListMenu(this, { service }, { service?.let(sidebar::refresh) }, ::leave)
     private val settings by lazy { getPreferences(MODE_PRIVATE) }
     private var service: SessionService? = null
+
+    /** The same, once Debian is there for programs to run in. */
+    private val ready get() = service?.takeIf { it.isReady }
     private var textSize = 0f
 
     /** Its letters are half as wide as a Chinese character. The terminal would stretch those to fit any other. */
     private val font by lazy { resources.getFont(R.font.mono) }
     private var visible = false
-    private var resetting = false
 
-    /** Another app has given something for a message, which a command line has no use for. */
-    private var isShared = false
+    /** What led here, and has not been shown yet: a notification, the icon of the app, or another app. */
+    private var wish: Intent? = null
+
+    /** What was being written when the phone ended the screen. */
+    private var writing: String? = null
 
     /** How much of the screen the command line had before the screen was built anew. */
     private var oldShare = 0f
@@ -99,6 +104,11 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             override fun afterTextChanged(text: Editable?) = sidebar.search(text.toString())
         })
         root.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            // A finger can open it, too.
+            override fun onDrawerStateChanged(state: Int) {
+                if (state != DrawerLayout.STATE_IDLE && !side.isOpen) prepareSidebar()
+            }
+
             // What was looked for is forgotten, so that all is there the next time.
             override fun onDrawerClosed(drawer: View) = search.text.clear()
         })
@@ -127,11 +137,11 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }
         keys.onKey = ::press
         // The next key is for the terminal, not for the message.
-        keys.onControl = { if (it) active.terminal.requestFocus() }
+        keys.onControl = { if (it) active.terminal.requestFocus() else backToMessage(active) }
 
         split = findViewById(R.id.split)
         split.onShare = ::onShare
-        message.setText(state?.getString(WRITING))
+        writing = state?.getString(WRITING)
         oldShare = state?.getFloat(SHARE) ?: 0f
         wasLower = state?.getBoolean(LOWER) == true
         onClick(R.id.bar) { activate(if (active === lower && !split.isWhole) upper else lower) }
@@ -142,7 +152,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
         onClick(R.id.open_sidebar) { openSidebar() }
         onClick(R.id.heading) { openSidebar() }
-        onClick(R.id.begin) { service?.shown?.let { onNew(it.project) } }
+        onClick(R.id.begin) { upper.open?.let { onNew(it.project) } }
         onClick(R.id.menu, ::showMenu)
         onClick(R.id.new_project) { listMenu.askForProject(::onNew) }
         onClick(R.id.sign_in, ::chooseProvider)
@@ -174,9 +184,11 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     private fun onClick(id: Int, action: (View) -> Unit) = findViewById<View>(id).setOnClickListener(action)
 
-    private fun keepClearOfSystem(vararg parts: View) = root.setOnApplyWindowInsetsListener { _, insets ->
+    /** The list is at the left, over the content or beside it. */
+    private fun keepClearOfSystem(content: View, list: View) = root.setOnApplyWindowInsetsListener { _, insets ->
         val taken = insets.getInsets(Type.systemBars() or Type.displayCutout() or Type.ime())
-        parts.forEach { it.setPadding(taken.left, taken.top, taken.right, taken.bottom) }
+        content.setPadding(if (side.isBeside && side.isOpen) 0 else taken.left, taken.top, taken.right, taken.bottom)
+        list.setPadding(taken.left, taken.top, 0, taken.bottom)
         WindowInsets.CONSUMED
     }
 
@@ -197,7 +209,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         state.putStringArray(ATTACHED, attachments.names())
         state.putFloat(SHARE, split.share)
         // While the terminals go on, each has what was being written for it.
-        if (!isChangingConfigurations && !line.isSecret) state.putString(WRITING, message.text.toString())
+        if (!isChangingConfigurations && !line.isSecret) state.putString(WRITING, writing ?: message.text.toString())
         state.putBoolean(LOWER, active === lower)
     }
 
@@ -205,6 +217,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         service = (binder as SessionService.Connection).service
         if (visible) service?.viewer = this
         begin()
+        sidebar.refresh(service!!) // a finger can open it before it has read anything
         tellStopped()
     }
 
@@ -217,7 +230,23 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         visible = true
         service?.viewer = this
         listOf(upper, lower).forEach { it.scroll.onOutput() }
+        if (service != null) catchUp()
         tellStopped()
+    }
+
+    /** What nobody has seen: something ended, or is to be shown now. */
+    private fun catchUp() {
+        if (lower.open?.terminal?.isRunning == false) split.share = 0f
+        showTitle()
+        showNews()
+        val open = upper.open
+        if (wish == null && open?.failed == true) tellEnded() else if (wish != null || open?.terminal?.isRunning != true) begin()
+    }
+
+    /** The screen says what went wrong. */
+    private fun tellEnded() {
+        message.setHint(R.string.ended)
+        showState()
     }
 
     /** Says when the phone has not let the work go on, and leads to where that is allowed. Once, and once more after that. */
@@ -239,64 +268,69 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     override fun onStop() {
         visible = false
-        if (isChangingConfigurations) line.keep()
+        if (isChangingConfigurations || isFinishing) line.keep()
+        if (isFinishing) attachments.keep()
         // After an exit, the next screen can be there before this one is gone.
         if (service?.viewer === this) service?.viewer = null
         super.onStop()
     }
 
     override fun onDestroy() {
+        service = null
         unbindService(this)
         super.onDestroy()
     }
 
-    /** From a notification, with the terminal it is about, or from another app. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         take(intent)
-        val wanted = intent.getStringExtra(SessionService.TERMINAL) ?: return
-        service?.open?.find { it.terminal.mHandle == wanted }?.let(::show)
     }
 
-    /** Something from the icon of the app, to begin as soon as the service is there. */
-    private var wanted: String? = null
+    private fun take(intent: Intent) {
+        // From the list of recent apps, the same comes once more.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        // An app can send something that cannot be read here.
+        val about = runCatching { intent.getStringExtra(SessionService.TERMINAL) }.getOrNull()
+        val isShared = intent.isShared
+        if (about == null && !isShared && intent.action !in listOf(Shortcuts.NEW, Shortcuts.SHELL)) return
+        wish = intent
+        begin()
+        if (isShared) runCatching { attach(intent) }.onFailure { say(R.string.not_shared) }
+    }
+
+    private val Intent.isShared get() = action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE
 
     /** What another app shares waits beside the message. The person says what is to be done with it, and where. */
-    private fun take(shared: Intent) {
-        // From the list of recent apps, the same comes once more.
-        val isOld = shared.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (!isOld && shared.action in listOf(Shortcuts.NEW, Shortcuts.SHELL)) {
-            wanted = shared.action
-            return begin()
-        }
-        if (isOld || shared.action != Intent.ACTION_SEND && shared.action != Intent.ACTION_SEND_MULTIPLE) return
-        isShared = true
-        if (service != null) begin() // the command line would take it for a command
-        attachments.add(Attachments.given(shared))
+    private fun attach(shared: Intent) {
         val words = listOf(Intent.EXTRA_SUBJECT, Intent.EXTRA_TEXT).mapNotNull(shared::getCharSequenceExtra)
-        val text = listOf(message.text.trim()).plus(words).filter(CharSequence::isNotBlank).distinct().joinToString("\n")
+        attachments.add(Attachments.shared(shared))
+        val text = listOf(message.text.trim()).plus(words).filter(CharSequence::isNotBlank).distinct().joinToString("\n").plain()
         message.setText(text)
         message.setSelection(text.length)
+        message.requestFocus()
     }
 
-    /** Shows what was open last, or goes on with the last conversation. Before the first one, Debian has to be unpacked. */
+    /** Shows what is wished, or what was open last, or goes on with the last conversation. */
     private fun begin() {
-        val service = service ?: return
-        if (!service.debian.installed) return install(service.debian)
+        // Out of sight, Android lets nothing start that is to go on by itself.
+        val service = service?.takeIf { visible } ?: return
+        if (!service.isReady) return setUp(service)
         notice.visibility = View.GONE
         Look.useColors(this, service.open)
+        val wish = wish.also { wish = null }
         val last = service.projects.conversations().firstOrNull()
-        val asked = wanted.also { wanted = null }
-        if (asked != null) {
-            val project = service.shown?.project ?: last?.project ?: Projects.FIRST
-            return if (asked == Shortcuts.NEW) onNew(project) else show(service.openShell(project))
-        }
+        val project = service.shown?.project ?: last?.project ?: Projects.FIRST
         val shell = service.beside.takeIf { oldShare > 0 || split.isOpen }
-        val open = service.open.filter { !it.isEnding && it !== shell && !(isShared && it.isShell) }
-        isShared = false
+        // The command line would take what another app shares for a command.
+        val open = service.open.filter { !it.isEnding && it !== shell && !(wish?.isShared == true && it.isShell) }
         show(
-            service.shown?.takeIf { it in open } ?: open.lastOrNull()
-                ?: service.openConversation(last?.project ?: Projects.FIRST, last),
+            when (wish?.action) {
+                Shortcuts.NEW -> service.openConversation(project, null)
+                Shortcuts.SHELL -> service.openShell(project)
+                else -> wish?.getStringExtra(SessionService.TERMINAL)?.let { about -> service.open.find { it.terminal.mHandle == about } }
+                    ?: service.shown?.takeIf { it in open } ?: open.lastOrNull()
+                    ?: service.openConversation(last?.project ?: Projects.FIRST, last)
+            },
         )
         // The screen was built anew, as when it becomes dark.
         if (oldShare > 0 && shell in service.open) {
@@ -304,7 +338,24 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             if (!wasLower) activate(upper)
         }
         oldShare = 0f
+        writing?.let(message::append)
+        writing = null
     }
+
+    /** Before the first conversation Debian has to be unpacked, and after a reset. */
+    private fun setUp(service: SessionService) {
+        split.share = 0f
+        val why = service.failure
+        if (why == null) service.setUp()
+        notice.visibility = View.VISIBLE
+        notice.text = if (why == null) getString(R.string.installing) else getString(R.string.not_installed, why)
+        notice.setOnClickListener {
+            if (service.failure != null) service.setUp()
+            begin()
+        }
+    }
+
+    override fun onSetUp() = begin()
 
     private fun show(open: Open) {
         root.closeDrawers()
@@ -317,17 +368,22 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         showTitle()
         findViewById<View>(R.id.beside).visibility = if (open.isShell) View.GONE else View.VISIBLE
         if (split.isWhole) split.share = split.usual
-        if (split.isOpen && lower.open?.project != open.project) openShell(split.share)
+        if (split.isOpen && lower.open?.project != open.project) showShell()
         activate(upper)
     }
 
-    /** The command line of the same project, below the conversation. */
-    private fun openShell(share: Float) {
-        val service = service ?: return
-        val shell = service.openShell(upper.open?.project ?: return)
-        root.closeDrawers()
+    /** Puts the command line of the same project below the conversation. */
+    private fun showShell(): Boolean {
+        val service = ready ?: return false
+        val shell = service.openShell(upper.open?.project ?: return false)
         service.beside = shell
         lower.show(shell)
+        return true
+    }
+
+    private fun openShell(share: Float) {
+        if (!showShell()) return
+        root.closeDrawers()
         split.share = share
         activate(lower)
     }
@@ -376,12 +432,12 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private fun showState() {
         val open = active.open ?: return
         // Without the button, one would have to know the command.
-        val needsSignIn = !open.isShell && !open.asks && service?.projects?.isSignedIn == false
+        val needsSignIn = !open.isShell && !open.isStarting && !open.asks && service?.projects?.isSignedIn == false
         signIn.visibility = if (needsSignIn) View.VISIBLE else View.GONE
         answers.show(upper.open)
         val hasNothing = message.text.isBlank() && attachments.isEmpty
         // The line is not covered while a list is open, and that needs the Enter key.
-        send.show(canSend = !attachments.isBusy, canStop = open.works && hasNothing && !attachments.isBusy && line.isCovered)
+        send.show(canSend = !attachments.isBusy && !open.isStarting, canStop = open.works && hasNothing && line.isCovered)
     }
 
     private fun chooseProvider(button: View) = Popup(this).apply {
@@ -392,34 +448,28 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }
     }.show(button)
 
-    private fun install(debian: Debian) {
-        showNotice(getString(R.string.installing))
-        thread {
-            val result = runCatching { debian.install() }
-            runOnUiThread {
-                val why = result.exceptionOrNull() ?: return@runOnUiThread begin()
-                showNotice(getString(R.string.not_installed, why.message), ::begin)
-            }
-        }
-    }
-
-    private fun showNotice(text: String, onTap: (() -> Unit)? = null) {
-        notice.visibility = View.VISIBLE
-        notice.text = text
-        notice.setOnClickListener { onTap?.invoke() }
-    }
-
     private fun send() {
-        val open = active.open?.takeIf { it.terminal.isRunning } ?: return begin()
+        val open = active.open ?: return begin()
+        if (!open.terminal.isRunning) return startAgain(open)
         // Emptiness would take the letters for answers, and the message would be lost.
-        if (open.asks && !line.isSecret && message.text.isNotBlank()) return say(R.string.answer_first)
+        if (message.text.isNotBlank() && !line.isSecret) {
+            if (open.asks) return say(R.string.answer_first)
+            if (open.lists && !line.isCommand) return say(R.string.choose_first)
+        }
         val projects = service!!.projects
         val files = if (open.isShell) emptyList() else attachments.moveTo(projects.folder(open.project))
         line.send(files.map { projects.path(open.project) + "/" + it })
     }
 
+    private fun startAgain(old: Open) {
+        val service = ready ?: return begin()
+        if (old.isShell) return show(service.openShell(old.project))
+        show(service.openConversation(old.project, service.projects.conversations().find { it.id == old.last }))
+    }
+
     /** One of the keys above the field. Some are about what is being written there. */
     private fun press(code: Int) {
+        if (active.open == null) return
         active.scroll.toEnd()
         val writes = message.hasFocus() && active.open?.isShell == false
         when {
@@ -436,7 +486,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     @Deprecated("The way that needs no library")
     override fun onActivityResult(request: Int, result: Int, answer: Intent?) {
-        if (request == PICK && answer != null) attachments.add(Attachments.given(answer))
+        if (request == PICK && answer != null) attachments.add(Attachments.picked(answer))
     }
 
     private fun showMenu(anchor: View) {
@@ -444,7 +494,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         val open = active.open ?: return
         Popup(this).apply {
             // Without the line breaks of the narrow screen, and as the model wrote it.
-            if (!open.isShell) add(R.string.copy_answer) { open.terminal.write(InputLine.CLEAR + "/copy\r") }
+            if (open.takesCommands) add(R.string.copy_answer) { open.terminal.write(InputLine.CLEAR + "/copy\r") }
             add(R.string.copy_all) {
                 service.onCopyTextToClipboard(open.terminal, open.terminal.emulator?.screen?.transcriptText)
             }
@@ -488,19 +538,9 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         AlertDialog.Builder(this).setTitle(R.string.reset).setMessage(R.string.reset_text)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.reset) { _, _ ->
-                resetting = true
-                val open = service?.open.orEmpty()
-                if (open.isEmpty()) reset() else open.forEach(Open::end)
+                service?.reset()
+                begin()
             }.show()
-    }
-
-    private fun reset() {
-        resetting = false
-        showNotice(getString(R.string.installing))
-        thread {
-            service?.debian?.uninstall()
-            runOnUiThread(::begin)
-        }
     }
 
     @Deprecated("Only for Android 12 and older. On newer ones the sidebar does it itself")
@@ -508,30 +548,37 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         if (root.isDrawerOpen(Gravity.START)) root.closeDrawers() else super.onBackPressed()
     }
 
-    private fun openSidebar() {
+    private fun prepareSidebar() {
         sidebar.refresh(service ?: return)
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
+    }
+
+    private fun openSidebar() {
+        if (side.isBeside) prepareSidebar()
         side.openOrHide()
+        root.requestApplyInsets()
+        showNews()
     }
 
     override fun onConfigurationChanged(changed: Configuration) {
         super.onConfigurationChanged(changed)
         side.fit(changed)
+        root.requestApplyInsets()
         service?.let(sidebar::refresh)
     }
 
     override fun onEntry(entry: Entry) {
-        val service = service ?: return
+        val service = ready ?: return
         show(entry.open?.takeIf { it in service.open } ?: service.openConversation(entry.project, entry.conversation))
     }
 
     override fun onNew(project: String) {
-        service?.let { show(it.openConversation(project, null)) }
+        ready?.let { show(it.openConversation(project, null)) }
     }
 
     override fun onShell(project: String) {
         val isHere = upper.open?.let { !it.isShell && it.project == project } == true
-        if (isHere) openShell(1f) else service?.let { show(it.openShell(project)) }
+        if (isHere) openShell(1f) else ready?.let { show(it.openShell(project)) }
     }
 
     override fun onEntryHeld(entry: Entry, row: View) = listMenu.show(entry, row)
@@ -540,7 +587,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
 
     /** Shows something of another project, before this one is deleted. */
     private fun leave(project: String) {
-        val service = service ?: return
+        val service = ready ?: return
         // Or the other project would get a command line beside it, too.
         if (lower.open?.project == project) split.share = 0f
         if (upper.open?.project != project) return
@@ -567,7 +614,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         val projects = service?.projects ?: return
         val view = findViewById<TextView>(R.id.conversation)
         thread {
-            val title = open.conversation()?.let(projects::title).orEmpty()
+            val title = (open.conversation() ?: open.last)?.let(projects::title).orEmpty()
             view.post {
                 if (open !== upper.open) return@post
                 view.text = title
@@ -591,17 +638,12 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     }
 
     override fun onEnd(open: Open) {
-        val service = service ?: return
-        if (resetting) {
-            if (service.open.isEmpty()) reset()
-            return
-        }
+        val service = ready ?: return // a reset ends all of them
         if (side.isOpen) sidebar.refresh(service)
         if (open === lower.open) split.share = 0f
         if (open !== service.shown) return
         when {
-            // When something went wrong, the screen says what, and sending starts it again.
-            open.terminal.exitStatus > 0 && !open.isEnding -> message.setHint(R.string.ended)
+            open.failed -> tellEnded()
             service.open.isEmpty() -> finishAndRemoveTask()
             else -> show(service.open.last())
         }
@@ -615,6 +657,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         getSystemService(InputMethodManager::class.java).showSoftInput(place, 0)
     }
 
+    /** Unless something in the terminal asks for letters. Emptiness needs a moment to show that. */
+    private fun backToMessage(pane: Pane) =
+        pane.terminal.postDelayed({ if (pane === upper && line.isCovered) message.requestFocus() }, ANSWER_MS)
+
     private inner class Touch(private val pane: Pane) : ViewClient {
         override fun onScale(scale: Float): Float {
             if (scale in 0.9f..1.1f) return scale
@@ -624,7 +670,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         }
 
         override fun onSingleTapUp(e: MotionEvent?) {
-            if (e == null || !pane.take(e)) write(pane)
+            if (e == null || !pane.take(e)) write(pane) else backToMessage(pane)
         }
 
         /** Whoever writes wants to see where. */
@@ -641,8 +687,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         override fun readControlKey() = keys.control.also {
             if (!it) return@also
             keys.control = false
-            // Back to the message, unless the key has led to a question.
-            pane.terminal.postDelayed({ if (pane === upper && line.isCovered) message.requestFocus() }, ANSWER_MS)
+            backToMessage(pane)
         }
     }
 

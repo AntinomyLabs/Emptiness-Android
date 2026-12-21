@@ -101,4 +101,10 @@
     <string name="conversations_news">项目和会话，有新消息</string>
     <string name="to_message">上一条提问</string>
     <string name="preferences">设置</string>
+    <string name="choose_first">先从列表里选一项，或按 ESC 关掉列表。</string>
+    <string name="still_open">它还开着，请先结束。</string>
+    <string name="copying">正在复制…</string>
+    <string name="broke_off">它没做完就停了。打开这个会话可以接着做。</string>
+    <string name="not_attached">图片没能保存，手机存储可能满了。</string>
+    <string name="not_shared">这个内容读不了</string>
 </resources>

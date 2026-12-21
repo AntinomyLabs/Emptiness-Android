@@ -11,10 +11,8 @@ import android.net.Network
 import android.os.Binder
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import com.termux.terminal.TerminalSession
-import java.io.File
 import kotlin.concurrent.thread
 
 /** Keeps the open terminals running while the person looks at something else, and calls them when one is done. */
@@ -26,6 +24,9 @@ class SessionService : Service(), SessionClient {
 
         /** It began or ended work, or a question, or has something new to read. */
         fun onChange(open: Open)
+
+        /** Debian is there, or could not be set up. */
+        fun onSetUp()
     }
 
     inner class Connection : Binder() {
@@ -44,6 +45,7 @@ class SessionService : Service(), SessionClient {
     var viewer: Viewer? = null
         set(value) {
             field = value
+            awake.isAlone = value == null
             look()
         }
 
@@ -59,10 +61,7 @@ class SessionService : Service(), SessionClient {
     private val main = Handler(Looper.getMainLooper())
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
-    private val awake by lazy {
-        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "emptiness:work")
-            .apply { setReferenceCounted(false) }
-    }
+    private val awake by lazy { Awake(this) { terminals } }
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) =
             debian.useNameServers(properties.dnsServers)
@@ -81,7 +80,48 @@ class SessionService : Service(), SessionClient {
             REPLY -> reply(intent)
             CHOOSE -> choose(intent)
         }
+        // A notification can be older than all that runs here.
+        if (terminals.isEmpty()) stopSelf()
         return START_NOT_STICKY
+    }
+
+    /** Debian is being unpacked. */
+    private var isSettingUp = false
+
+    /** It is to be removed first. */
+    private var resets = false
+
+    /** Until then nothing can run. */
+    val isReady get() = debian.installed && !isSettingUp && !resets
+
+    /** Why Debian could not be set up. */
+    var failure: String? = null
+        private set
+
+    /** Unpacks Debian, once nothing runs in an older one any more. */
+    fun setUp() {
+        if (isSettingUp || terminals.isNotEmpty()) return
+        isSettingUp = true
+        failure = null
+        thread {
+            val result = runCatching {
+                if (resets) debian.uninstall()
+                debian.install()
+            }
+            main.post {
+                isSettingUp = false
+                resets = false
+                failure = result.exceptionOrNull()?.run { message ?: toString() }
+                viewer?.onSetUp()
+            }
+        }
+    }
+
+    /** Ends all that runs, and unpacks Debian anew. The projects and what was said are kept. */
+    fun reset() {
+        resets = true
+        terminals.toList().forEach(Open::end)
+        setUp()
     }
 
     /** Ends all that runs, and takes the app off the screen. What was said is kept. */
@@ -92,26 +132,31 @@ class SessionService : Service(), SessionClient {
 
     /** What the person wrote into a notification. */
     private fun reply(intent: Intent) {
-        val open = terminals.find { it.terminal.mHandle == intent.getStringExtra(TERMINAL) }
+        val open = about(intent)
         val words = Notices.words(intent)
-        if (open == null || open.asks) return tell(getString(R.string.not_sent, words), open)
+        if (open == null || open.asks || open.lists) return tell(getString(R.string.not_sent, words), open)
         open.write(words)
         open.send()
-        notices.remove(open)
     }
 
     /** One of the answers in a notification. */
     private fun choose(intent: Intent) {
-        val open = terminals.find { it.terminal.mHandle == intent.getStringExtra(TERMINAL) }
+        val open = about(intent)
         val (question, key) = Notices.choice(intent)
-        if (open?.answer(question, key) != true) return tell(getString(R.string.not_sent, key.uppercase()), open)
-        notices.remove(open)
+        if (open?.answer(question, key) != true) tell(getString(R.string.not_sent, key.uppercase()), open)
+    }
+
+    /** The terminal that a notification was about, which is done with. It can be older than all that is open. */
+    private fun about(tapped: Intent): Open? {
+        val handle = tapped.getStringExtra(TERMINAL) ?: return null
+        notices.remove(handle)
+        return terminals.find { it.terminal.mHandle == handle }
     }
 
     override fun onDestroy() {
         phone.end()
         connectivity.unregisterNetworkCallback(network)
-        awake.release()
+        awake.end()
     }
 
     /** Goes on with a conversation, or begins one in `project`. */
@@ -119,7 +164,17 @@ class SessionService : Service(), SessionClient {
         val known = conversation?.let { wanted -> terminals.find { it.conversation() == wanted.id } }
         if (known != null) return known
         conversation?.let(projects::makeLast)
-        return start(project, isShell = false, listOf("emptiness", "--yolo") + listOfNotNull(conversation?.let { "-c" }))
+        return start(project, listOf("emptiness", "--yolo") + listOfNotNull(conversation?.let { "-c" }), conversation)
+    }
+
+    /** Not while it is open somewhere: Emptiness still writes to it then. Says whether it was deleted. */
+    fun delete(conversation: Conversation, done: (Boolean) -> Unit) {
+        val open = terminals.toList()
+        thread {
+            val isOpen = open.any { conversation.id in it.conversations() }
+            if (!isOpen) projects.delete(conversation)
+            main.post { done(!isOpen) }
+        }
     }
 
     /** Ends all that runs in a project, and then deletes it. */
@@ -142,9 +197,9 @@ class SessionService : Service(), SessionClient {
 
     /** The command line of a project. */
     fun openShell(project: String): Open =
-        terminals.find { it.isShell && it.project == project } ?: start(project, isShell = true, listOf("bash", "-l"))
+        terminals.find { it.isShell && it.project == project } ?: start(project, listOf("bash", "-l"), null)
 
-    private fun start(project: String, isShell: Boolean, command: List<String>): Open {
+    private fun start(project: String, command: List<String>, conversation: Conversation?): Open {
         if (terminals.isEmpty()) {
             startForegroundService(Intent(this, SessionService::class.java))
             startForeground(1, notices.open())
@@ -152,9 +207,11 @@ class SessionService : Service(), SessionClient {
         }
         projects.create(project) // it may have been deleted
         // The model works in one project. The person's own command line is there to move things between them, too.
+        val isShell = command.first() == "bash"
         val only = if (isShell) null else projects.folder(project)
-        val start = debian.start(command, projects.path(project), only, phone.name)
-        return Open(project, isShell, start, filesDir, this).also(terminals::add)
+        val folder = conversation?.folder?.takeIf { debian.file(it).isDirectory } ?: projects.path(project)
+        val start = debian.start(command, folder, projects.path(project), only, phone.name)
+        return Open(project, isShell, start, filesDir, this, conversation).also(terminals::add)
     }
 
     private fun isSeen(open: Open) = viewer?.sees(open) == true
@@ -178,9 +235,8 @@ class SessionService : Service(), SessionClient {
 
     /** The phone may sleep when nothing is done, and the person has been told. */
     private fun stayAwake() {
-        val works = terminals.any { it.works }
-        awake.acquire(if (works) LONGEST_WORK_MS else TELLING_MS)
-        clock.runs = works
+        awake.onWork()
+        clock.runs = terminals.any { it.works }
     }
 
     private fun find(session: TerminalSession) = terminals.find { it.terminal === session }
@@ -212,7 +268,7 @@ class SessionService : Service(), SessionClient {
     }
 
     /** The terminal in which a program runs. */
-    fun startedBy(program: Int) = terminals.find { it.holds(File("/proc/$program")) }
+    fun startedBy(program: Int) = terminals.find { it.holds(Program(program)) }
 
     /** Something a command wants the person to know. A tap leads to its terminal, or to `view`. */
     fun tell(text: String, from: Open?, view: Intent? = null) = notices.tell(text, from, view)
@@ -225,7 +281,10 @@ class SessionService : Service(), SessionClient {
         val open = find(session) ?: return
         terminals -= open
         notices.remove(open)
+        if (open.failed && !isSeen(open)) tell(getString(R.string.broke_off), open)
         stayAwake()
+        thread(block = Program::endLeft)
+        if (resets) setUp()
         if (terminals.isEmpty()) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -247,8 +306,6 @@ class SessionService : Service(), SessionClient {
         const val EXIT = "exit"
         const val REPLY = "reply"
         const val CHOOSE = "choose"
-        private const val LONGEST_WORK_MS = 3 * 60 * 60 * 1000L
-        private const val TELLING_MS = 10_000L
         private const val ENDING_MS = 5_000L
         private const val TITLE_MS = 300L
         private const val LONGEST_TITLE = 16

@@ -42,8 +42,10 @@ class ListMenu(
         AlertDialog.Builder(activity).setTitle(R.string.delete_title).setMessage(R.string.delete_text)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
-                service()?.projects?.delete(conversation)
-                refresh()
+                service()?.delete(conversation) { isDone ->
+                    if (!isDone) activity.say(R.string.still_open)
+                    refresh()
+                }
             }.show()
     }
 

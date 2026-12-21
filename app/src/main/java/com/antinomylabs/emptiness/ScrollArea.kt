@@ -70,6 +70,7 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
     private val peek = object : View(context) {
         override fun onDraw(canvas: Canvas) {
             val emulator = terminal.mEmulator ?: return
+            if (emulator.screen.activeTranscriptRows <= -terminal.topRow) return
             // It would draw a whole screen, and all but one line of that is hidden.
             val rows = emulator.mRows
             emulator.mRows = 1
@@ -140,6 +141,12 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
     private fun TerminalBuffer.isBlank(row: Int, first: Char = ' '): Boolean {
         val line = allocateFullLineIfNecessary(externalToInternalRow(row))
         return line.mText[0] == first && (1 until line.spaceUsed).all { line.mText[it] == ' ' }
+    }
+
+    /** A program can remove what was before its window. The terminal cannot draw lines that are no longer there. */
+    fun keepInside() {
+        val before = terminal.mEmulator?.screen?.activeTranscriptRows ?: return
+        if (-terminal.topRow > before) terminal.topRow = -before
     }
 
     /** New output is followed only at the end. Elsewhere, what the person reads stays where it is. */

@@ -69,7 +69,7 @@ class Popup(context: Context) {
         val above = place.top - bars.top
         val below = within.rootView.height - bars.bottom - place.bottom
         val isBelow = wanted <= below || below >= above
-        window.width = rows.measuredWidth + padding.left + padding.right
+        window.width = min(rows.measuredWidth + padding.left + padding.right, within.rootView.width - 2 * margin)
         window.height = min(wanted, if (isBelow) below else above)
         val x = max(margin, min(place.right, within.rootView.width - margin) - window.width)
         window.showAtLocation(within, Gravity.TOP or Gravity.START, x, if (isBelow) place.bottom else place.top - window.height)

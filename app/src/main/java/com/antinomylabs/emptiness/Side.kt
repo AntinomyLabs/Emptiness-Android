@@ -23,10 +23,13 @@ class Side(private val root: DrawerLayout, private val row: LinearLayout, privat
         val beside = window.screenWidthDp >= WIDE_DP && window.smallestScreenWidthDp >= TABLET_DP
         if (beside == isBeside && panel.parent != null) return
         isBeside = beside
+        // While it is open, nothing else can be read aloud, and the way back leads to it.
+        if (panel.parent === root) root.closeDrawer(panel, false)
         (panel.parent as ViewGroup?)?.removeView(panel)
         panel.visibility = View.VISIBLE
         if (beside) {
             row.addView(panel, 0, LinearLayout.LayoutParams(width, MATCH_PARENT))
+            panel.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES // it was not while it was closed
         } else {
             root.addView(panel, DrawerLayout.LayoutParams(width, MATCH_PARENT, Gravity.START))
         }

@@ -4,7 +4,7 @@
     <color name="paper">#08090A</color>
     <color name="ink">#EBECEC</color>
     <color name="mute">#8F9294</color>
-    <color name="dim">#707375</color>
+    <color name="dim">#787B7D</color>
     <color name="rule">#2E2F31</color>
     <color name="block">#242526</color>
     <color name="keyword">#9CB4E4</color>
@@ -27,7 +27,7 @@
         <item>#C8A2DE</item>
         <item>#86C6CE</item>
         <item>#C9CBCC</item>
-        <item>#707375</item>
+        <item>#787B7D</item>
         <item>#FF8A8A</item>
         <item>#94DDA5</item>
         <item>#F0C04C</item>

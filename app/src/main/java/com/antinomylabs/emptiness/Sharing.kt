@@ -10,13 +10,24 @@ import java.io.File
 
 /** Files of Debian in other apps. Only those that `res/xml/shared.xml` names can be given to them: not the sign-in. */
 object Sharing {
-    /** For another app, or null when it may not have it. */
-    fun address(context: Context, file: File): Uri? =
-        runCatching { FileProvider.getUriForFile(context, "${context.packageName}.files", file) }.getOrNull()
+    private val OPEN = listOf("home/work", "debian/tmp")
+    private val TEXTS = setOf("md", "ts", "tsx", "js", "mjs", "jsx", "json", "sql", "sh", "rs", "py", "toml", "yaml", "yml")
 
-    /** Code has no kind of its own, and is text. */
-    fun kind(file: File) =
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "text/plain"
+    /** For another app, or null when it may not have it. */
+    fun address(context: Context, file: File): Uri? = runCatching {
+        // A command can put a link in the place of a folder that is named there, and that could lead to the sign-in.
+        val files = context.filesDir.canonicalPath
+        val place = file.canonicalPath
+        if (place.startsWith("$files/") && OPEN.none { place.startsWith("$files/$it/") }) return null
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }.getOrNull()
+
+    /** Most code has no kind of its own, or one that no app of a phone knows. For Android, `ts` is a film. */
+    fun kind(file: File): String {
+        val extension = file.extension.lowercase()
+        val known = if (extension in TEXTS) null else MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        return known ?: "text/plain"
+    }
 
     fun view(context: Context, file: File): Intent? = address(context, file)?.let {
         Intent(Intent.ACTION_VIEW).setDataAndType(it, kind(file)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

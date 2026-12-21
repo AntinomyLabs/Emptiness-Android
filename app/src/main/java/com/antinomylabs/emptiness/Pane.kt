@@ -49,6 +49,7 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
      * 60 a second. Every other one is left out, which nobody sees, and which halves the work.
      */
     fun onOutput() {
+        scroll.keepInside()
         val isWhole = open?.isDrawing != true
         val wait = if (isWhole) shownAt + PICTURE_MS - SystemClock.uptimeMillis() else PATIENCE_MS
         when {

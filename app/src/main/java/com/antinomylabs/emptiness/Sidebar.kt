@@ -27,6 +27,9 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
     private var shown: Open? = null
     private var wanted = ""
 
+    /** The last time it was read. One that began earlier can be done later. */
+    private var latest = 0
+
     init {
         list.adapter = this
     }
@@ -54,9 +57,11 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
     /** Reads the conversations, which takes a moment when there are many. */
     fun refresh(service: SessionService) {
         val open = service.open.toList()
+        val mine = ++latest
         thread {
             val found = rows(service.projects, open)
             list.post {
+                if (mine != latest) return@post
                 all = found
                 shown = service.shown
                 show()
