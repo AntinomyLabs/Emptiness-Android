@@ -41,7 +41,7 @@
     <string name="paste_text">Paste</string>
     <string name="text_selection_more">More…</string>
     <string name="permissions">Permissions</string>
-    <string name="permissions_about">Emptiness works on this phone by itself. What it may do for that is up to you, and you can change it later, under “Permissions” in the menu.</string>
+    <string name="permissions_about">Emptiness works on this phone by itself. What it may do for that is up to you, and you can change it later, under “Settings” in the menu.</string>
     <string name="background">Go on in the background</string>
     <string name="background_about">Work does not stop when you open another app or lock the phone. It uses a little more power.</string>
     <string name="notifications">Notifications</string>
@@ -96,4 +96,11 @@
     <string name="share">Share</string>
     <string name="search">Search</string>
     <string name="nothing_found">Nothing is called “%1$s”.</string>
+    <string name="open_elsewhere">Open in another app</string>
+    <string name="no_text">This file is not there any more, or is not text.</string>
+    <string name="cut_text">The rest is left out here. Open it in another app to read on.</string>
+    <string name="is_done">Done, not read yet</string>
+    <string name="conversations_news">Projects and conversations. Something new waits there</string>
+    <string name="to_message">To the message before</string>
+    <string name="preferences">Settings</string>
 </resources>

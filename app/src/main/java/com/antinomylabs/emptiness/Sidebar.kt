@@ -122,6 +122,7 @@ class Sidebar(private val list: ListView, private val actions: Actions) : BaseAd
         open == null -> "" to null
         open.asks -> "?" to R.string.asks
         open.works -> "●" to R.string.works
+        open.isNews -> "✓" to R.string.is_done
         else -> "○" to R.string.is_open
     }
 }

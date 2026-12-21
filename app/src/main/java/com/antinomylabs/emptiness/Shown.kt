@@ -40,6 +40,10 @@ class Shown(private val emulator: TerminalEmulator) {
         return Question((title until list.first).joinToString("\n") { text(it).trim() }.removePrefix(TITLE).trim(), answers)
     }
 
+    /** The last message of the person that begins before this row, or else the beginning. */
+    fun messageBefore(row: Int): Int =
+        (minOf(row, emulator.mRows) - 1 downTo rows.first).firstOrNull { text(it).startsWith(MESSAGE) } ?: rows.first
+
     /**
      * The name of a picture at this place: 2 in `[Image 2]`. Below that name Emptiness draws the picture in points, and
      * those rows lead to it too.
@@ -122,6 +126,7 @@ class Shown(private val emulator: TerminalEmulator) {
     private companion object {
         const val KEYS = "  ↑↓ move"
         const val TITLE = "■ "
+        const val MESSAGE = "■ YOU"
         const val LONGEST_LINK = 12
         const val LONGEST_LIST = 30
         const val LONGEST_PICTURE = 16

@@ -39,7 +39,7 @@
     <string name="paste_text">粘贴</string>
     <string name="text_selection_more">更多…</string>
     <string name="permissions">权限</string>
-    <string name="permissions_about">Emptiness 会在这部手机上自己干活。允许它做什么由你决定，以后也可以在菜单的“权限”里改。</string>
+    <string name="permissions_about">Emptiness 会在这部手机上自己干活。允许它做什么由你决定，以后也可以在菜单的“设置”里改。</string>
     <string name="background">在后台继续运行</string>
     <string name="background_about">切到别的应用或锁屏后，任务不会停。会多用一点电。</string>
     <string name="notifications">通知</string>
@@ -94,4 +94,11 @@
     <string name="share">分享</string>
     <string name="search">搜索</string>
     <string name="nothing_found">没有名字里带“%1$s”的项目或会话。</string>
+    <string name="open_elsewhere">用其他应用打开</string>
+    <string name="no_text">这个文件已经不在了，或者不是文本。</string>
+    <string name="cut_text">后面的内容没有显示。要看完整的，请用其他应用打开。</string>
+    <string name="is_done">做完了，还没看</string>
+    <string name="conversations_news">项目和会话，有新消息</string>
+    <string name="to_message">上一条提问</string>
+    <string name="preferences">设置</string>
 </resources>

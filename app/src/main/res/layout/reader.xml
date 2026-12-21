@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/edge">
+
+        <TextView
+            android:id="@+id/name"
+            style="@style/Title"
+            android:accessibilityHeading="true"
+            android:ellipsize="middle"
+            android:singleLine="true" />
+
+        <ImageButton
+            android:id="@+id/close"
+            style="@style/LargeSign"
+            android:contentDescription="@string/close"
+            android:src="@drawable/close" />
+
+        <ImageButton
+            android:id="@+id/menu"
+            style="@style/LargeSign"
+            android:layout_width="44dp"
+            android:contentDescription="@string/menu"
+            android:paddingStart="6dp"
+            android:paddingEnd="8dp"
+            android:src="@drawable/more" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingBottom="24dp">
+
+        <TextView
+            android:id="@+id/text"
+            style="@style/Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:breakStrategy="simple"
+            android:hyphenationFrequency="none"
+            android:lineSpacingMultiplier="1.1"
+            android:paddingHorizontal="@dimen/edge"
+            android:textIsSelectable="true" />
+    </ScrollView>
+</LinearLayout>

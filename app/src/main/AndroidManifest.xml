@@ -46,6 +46,8 @@
 
         <activity android:name=".Permissions" />
 
+        <activity android:name=".Reader" />
+
         <service
             android:name=".SessionService"
             android:exported="false"

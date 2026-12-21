@@ -327,11 +327,22 @@ class ScrollArea(context: Context, attributes: AttributeSet) : FrameLayout(conte
         if (!drags && position - end in 1 until line) returnToEnd()
     }
 
-    /** From far away it shows only the last part of the way. */
     fun returnToEnd() {
         returns = true
-        moveTo(min(position, end + height))
-        scroller.startScroll(0, 0, 0, end - position)
+        glideTo(end)
+    }
+
+    /** Brings a row to the top. */
+    fun goTo(row: Int) {
+        returns = false
+        glideTo(max(-row * line, end))
+    }
+
+    /** From far away it shows only the last part of the way. */
+    private fun glideTo(place: Int) {
+        scroller.abortAnimation()
+        moveTo(position.coerceIn(place - height, place + height))
+        scroller.startScroll(0, 0, 0, place - position)
         begin()
     }
 

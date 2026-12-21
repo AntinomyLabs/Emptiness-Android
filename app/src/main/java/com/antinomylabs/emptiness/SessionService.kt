@@ -24,7 +24,7 @@ class SessionService : Service(), SessionClient {
         fun onOutput(open: Open)
         fun onEnd(open: Open)
 
-        /** It began or ended work, or a question. */
+        /** It began or ended work, or a question, or has something new to read. */
         fun onChange(open: Open)
     }
 
@@ -164,7 +164,9 @@ class SessionService : Service(), SessionClient {
         for (open in terminals) {
             val looks = isSeen(open)
             open.watch(looks)
-            if (looks) notices.remove(open)
+            if (!looks) continue
+            open.isNews = false
+            notices.remove(open)
         }
     }
 
@@ -185,8 +187,11 @@ class SessionService : Service(), SessionClient {
 
     override fun onBell(session: TerminalSession) {
         val open = find(session) ?: return
+        if (open.isShell) return
+        open.isNews = !isSeen(open)
+        viewer?.onChange(open)
         // The title comes after the bell, and says whether it is a question.
-        if (!open.isShell) main.postDelayed({ answer(open) }, TITLE_MS)
+        main.postDelayed({ answer(open) }, TITLE_MS)
     }
 
     /** Calls the person, with what Emptiness has said. */
@@ -195,7 +200,7 @@ class SessionService : Service(), SessionClient {
         val question = open.question()
         thread {
             val id = open.conversation()
-            val name = projects.conversations().find { it.id == id }?.title.orEmpty().ifBlank { open.project }
+            val name = id?.let(projects::title).orEmpty().ifBlank { open.project }
             // Some phones show both in one line, and that is to have room for the answer.
             val title = if (name.length > LONGEST_TITLE) name.take(LONGEST_TITLE).trimEnd { it == ' ' || it.isHighSurrogate() } + "…" else name
             val said = runCatching { id?.takeIf { !asks }?.let { projects.answer(it, open.began) } }.getOrNull()

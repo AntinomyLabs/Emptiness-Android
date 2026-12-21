@@ -7,11 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.res.Configuration
-import android.graphics.Rect
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
-import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
 import android.text.Editable
@@ -29,10 +27,8 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.drawerlayout.widget.DrawerLayout
 import com.termux.terminal.TerminalSession
-import java.io.File
 import kotlin.concurrent.thread
 
 /**
@@ -57,6 +53,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private lateinit var send: SendButton
     private lateinit var sidebar: Sidebar
     private lateinit var side: Side
+    private val taps = Taps(this) { service }
+    private val listMenu = ListMenu(this, { service }, { service?.let(sidebar::refresh) }, ::leave)
     private val settings by lazy { getPreferences(MODE_PRIVATE) }
     private var service: SessionService? = null
     private var textSize = 0f
@@ -117,10 +115,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         for (pane in listOf(upper, lower)) {
             pane.terminal.setTerminalViewClient(Touch(pane))
             pane.scroll.onTap = { write(pane) }
-            pane.onLink = ::follow
-            pane.onPicture = { name -> pane.open?.let { look(it, name) } }
-            pane.findFile = ::file
-            pane.onFile = { file, place -> offer(file, pane, place) }
+            taps.listen(pane)
             pane.onEnter = { if (line.isCommand) send() else pane.open?.send() }
             registerForContextMenu(pane.terminal)
         }
@@ -146,10 +141,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         onClick(R.id.quote) { quote() }
 
         onClick(R.id.open_sidebar) { openSidebar() }
-        onClick(R.id.project) { openSidebar() }
+        onClick(R.id.heading) { openSidebar() }
         onClick(R.id.begin) { service?.shown?.let { onNew(it.project) } }
         onClick(R.id.menu, ::showMenu)
-        onClick(R.id.new_project) { askForProject() }
+        onClick(R.id.new_project) { listMenu.askForProject(::onNew) }
         onClick(R.id.sign_in, ::chooseProvider)
         onClick(R.id.attach) { button ->
             Popup(this).apply {
@@ -158,10 +153,12 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             }.show(button)
         }
         send.onSend = ::send
+        message.onEnter = { if (send.isEnabled) send() }
         send.onStop = { active.terminal.handleKeyCode(KeyEvent.KEYCODE_ESCAPE, 0) }
         line.onWrite = ::showState
         attachments.onChange = ::showState
         if (state == null) take(intent)
+        thread { Shortcuts.offer(applicationContext) }
         bindService(Intent(this, SessionService::class.java), this, BIND_AUTO_CREATE)
         if (!settings.getBoolean(WELCOMED, false)) {
             settings.edit().putBoolean(WELCOMED, true).apply()
@@ -261,10 +258,17 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         service?.open?.find { it.terminal.mHandle == wanted }?.let(::show)
     }
 
+    /** Something from the icon of the app, to begin as soon as the service is there. */
+    private var wanted: String? = null
+
     /** What another app shares waits beside the message. The person says what is to be done with it, and where. */
     private fun take(shared: Intent) {
         // From the list of recent apps, the same comes once more.
         val isOld = shared.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!isOld && shared.action in listOf(Shortcuts.NEW, Shortcuts.SHELL)) {
+            wanted = shared.action
+            return begin()
+        }
         if (isOld || shared.action != Intent.ACTION_SEND && shared.action != Intent.ACTION_SEND_MULTIPLE) return
         isShared = true
         if (service != null) begin() // the command line would take it for a command
@@ -281,12 +285,18 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         if (!service.debian.installed) return install(service.debian)
         notice.visibility = View.GONE
         Look.useColors(this, service.open)
+        val last = service.projects.conversations().firstOrNull()
+        val asked = wanted.also { wanted = null }
+        if (asked != null) {
+            val project = service.shown?.project ?: last?.project ?: Projects.FIRST
+            return if (asked == Shortcuts.NEW) onNew(project) else show(service.openShell(project))
+        }
         val shell = service.beside.takeIf { oldShare > 0 || split.isOpen }
         val open = service.open.filter { !it.isEnding && it !== shell && !(isShared && it.isShell) }
         isShared = false
         show(
             service.shown?.takeIf { it in open } ?: open.lastOrNull()
-                ?: service.projects.conversations().firstOrNull().let { service.openConversation(it?.project ?: Projects.FIRST, it) },
+                ?: service.openConversation(last?.project ?: Projects.FIRST, last),
         )
         // The screen was built anew, as when it becomes dark.
         if (oldShare > 0 && shell in service.open) {
@@ -304,7 +314,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         service?.shown = open
         findViewById<TextView>(R.id.project).text =
             if (open.isShell) getString(R.string.shell) + " · " + open.project else open.project
-        refreshBeside()
+        showTitle()
         findViewById<View>(R.id.beside).visibility = if (open.isShell) View.GONE else View.VISIBLE
         if (split.isWhole) split.share = split.usual
         if (split.isOpen && lower.open?.project != open.project) openShell(split.share)
@@ -347,6 +357,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         findViewById<View>(R.id.attachments).visibility = if (open.isShell) View.GONE else View.VISIBLE
         showState()
         service?.look()
+        refreshBeside()
+        showNews()
     }
 
     /** What the command line shows goes into the message, so that the person can ask about it. */
@@ -438,6 +450,17 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             }
             add(R.string.paste) { service.onPasteTextFromClipboard(open.terminal) }
             addLine()
+            add(R.string.end_this) { open.end() }
+            add(R.string.exit) { if (service.open.any { it.works }) askToExit() else service.exit() }
+            addLine()
+            add(R.string.preferences) { showPreferences(anchor) }
+        }.show(anchor)
+    }
+
+    /** What is chosen once, away from what is done every day. */
+    private fun showPreferences(anchor: View) {
+        val service = service ?: return
+        Popup(this).apply {
             choose(R.string.look, Look.entries.associateWith(Look::title), Look.chosen(this@MainActivity)) {
                 Look.choose(this@MainActivity, it)
                 recreate()
@@ -446,8 +469,6 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             add(R.string.permissions) { startActivity(Intent(this@MainActivity, Permissions::class.java)) }
             addLine()
             add(R.string.reset) { askToReset() }
-            add(R.string.end_this) { open.end() }
-            add(R.string.exit) { if (service.open.any { it.works }) askToExit() else service.exit() }
         }.show(anchor)
     }
 
@@ -513,79 +534,56 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         if (isHere) openShell(1f) else service?.let { show(it.openShell(project)) }
     }
 
-    override fun onEntryHeld(entry: Entry, row: View) {
-        val service = service ?: return
-        Popup(this).apply {
-            entry.conversation?.let { one -> add(R.string.rename) { askForName(one) } }
-            entry.open?.let { open -> add(R.string.end) { open.end() } }
-            // While it is open, Emptiness still writes to it.
-            if (entry.open == null && entry.conversation != null) add(R.string.delete) { askToDelete(entry.conversation) }
-        }.show(row)
-    }
+    override fun onEntryHeld(entry: Entry, row: View) = listMenu.show(entry, row)
 
-    override fun onProjectHeld(project: String, row: View) {
-        val service = service ?: return
-        // Something has to be there to show.
-        if (service.projects.names().size < 2) return say(R.string.last_project)
-        Popup(this).apply { add(R.string.delete_project) { askToDelete(project) } }.show(row)
-    }
+    override fun onProjectHeld(project: String, row: View) = listMenu.show(project, row)
 
-    private fun askToDelete(project: String) {
-        AlertDialog.Builder(this).setTitle(getString(R.string.delete_project_title, project))
-            .setMessage(R.string.delete_project_text).setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ -> delete(project) }.show()
-    }
-
-    /** Without anything open the app would close, so something of another project is shown first. */
-    private fun delete(project: String) {
+    /** Shows something of another project, before this one is deleted. */
+    private fun leave(project: String) {
         val service = service ?: return
         // Or the other project would get a command line beside it, too.
         if (lower.open?.project == project) split.share = 0f
-        if (upper.open?.project == project || lower.open?.project == project) {
-            val other = service.projects.conversations().firstOrNull { it.project != project }
-            show(
-                service.open.lastOrNull { it.project != project && !it.isEnding }
-                    ?: service.openConversation(other?.project ?: service.projects.names().first { it != project }, other),
-            )
-        }
-        service.delete(project) { sidebar.refresh(service) }
-    }
-
-    private fun askToDelete(conversation: Conversation) {
-        AlertDialog.Builder(this).setTitle(R.string.delete_title).setMessage(R.string.delete_text)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                service?.projects?.delete(conversation)
-                service?.let(sidebar::refresh)
-            }.show()
-    }
-
-    private fun askForProject() = ask(R.string.new_project, R.string.project_name, R.string.create) { name ->
-        service?.projects?.create(name)?.let(::onNew)
-    }
-
-    private fun askForName(conversation: Conversation) =
-        ask(R.string.rename, R.string.first_words, R.string.save, conversation.title) { name ->
-            service?.projects?.rename(conversation, name)
-            service?.let(sidebar::refresh)
-        }
-
-    private fun ask(title: Int, hint: Int, yes: Int, old: String = "", action: (String) -> Unit) {
-        val view = layoutInflater.inflate(R.layout.name, null)
-        val name = view.findViewById<EditText>(R.id.name)
-        name.setHint(hint)
-        name.setText(old)
-        name.selectAll()
-        AlertDialog.Builder(this).setTitle(title).setView(view).setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(yes) { _, _ -> action(name.text.toString()) }.show()
-        name.requestFocus()
+        if (upper.open?.project != project) return
+        val other = service.projects.conversations().firstOrNull { it.project != project }
+        show(
+            service.open.lastOrNull { it.project != project && !it.isEnding }
+                ?: service.openConversation(other?.project ?: service.projects.names().first { it != project }, other),
+        )
     }
 
     override fun sees(open: Open) = open === upper.open && split.showsUpper || open === lower.open && split.showsLower
 
     override fun onOutput(open: Open) = (if (open === lower.open) lower else upper).onOutput()
 
-    override fun onChange(open: Open) = refreshBeside()
+    override fun onChange(open: Open) {
+        if (open === upper.open) showTitle()
+        refreshBeside()
+        showNews()
+    }
+
+    /** Which conversation is open takes a moment to find out. */
+    private fun showTitle() {
+        val open = upper.open ?: return
+        val projects = service?.projects ?: return
+        val view = findViewById<TextView>(R.id.conversation)
+        thread {
+            val title = open.conversation()?.let(projects::title).orEmpty()
+            view.post {
+                if (open !== upper.open) return@post
+                view.text = title
+                view.visibility = if (title.isBlank()) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    /** Another one is done, or has a question. */
+    private fun showNews() {
+        val hasNews = !side.isOpen && service?.open.orEmpty().any { !sees(it) && (it.isNews || it.asks) }
+        findViewById<View>(R.id.open_sidebar).run {
+            foreground = if (hasNews) getDrawable(R.drawable.news) else null
+            contentDescription = getString(if (hasNews) R.string.conversations_news else R.string.conversations)
+        }
+    }
 
     /** Beside the conversation the list is always seen. */
     private fun refreshBeside() {
@@ -608,36 +606,6 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             else -> show(service.open.last())
         }
     }
-
-    private fun follow(link: String) = start(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE))
-
-    private fun start(other: Intent?) {
-        runCatching { startActivity(other!!) }.onFailure { say(R.string.no_app) }
-    }
-
-    /** As the agent or the command line wrote it: from the project, or from `/`. Only one that other apps may have. */
-    private fun file(open: Open, paths: List<String>): File? {
-        val service = service ?: return null
-        val folder = service.projects.folder(open.project)
-        return paths.map { if (it.startsWith("/") || it.startsWith("~/")) service.debian.file(it) else File(folder, it) }
-            .firstOrNull { it.isFile && Sharing.address(this, it) != null }
-    }
-
-    private fun offer(file: File, pane: Pane, place: Rect) = Popup(this).apply {
-        add(getString(R.string.open_file, file.name)) { start(Sharing.view(this@MainActivity, file)) }
-        add(R.string.share) { start(Sharing.send(this@MainActivity, file)) }
-    }.show(pane.terminal, place)
-
-    /** Which conversation is open there takes a moment to find out, and so does reading the picture. */
-    private fun look(open: Open, name: String) {
-        val projects = service?.projects ?: return
-        thread {
-            val picture = open.conversation()?.let { projects.picture(it, name) }?.let(PictureView::read)
-            runOnUiThread { if (picture == null) say(R.string.no_picture) else PictureView.show(this, picture, name) }
-        }
-    }
-
-    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     /** A tap is for writing. That is done in the terminal itself where it asks for something, as after Ctrl+R. */
     private fun write(pane: Pane) {

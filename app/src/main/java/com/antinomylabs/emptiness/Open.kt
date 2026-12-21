@@ -15,6 +15,9 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     /** It waits for the answer to a question. */
     val asks get() = !isShell && terminal.title?.startsWith("?") == true
 
+    /** It is done, or has a question, and nobody has looked since. */
+    var isNews = false
+
     /** What the person was writing when they went to another terminal. */
     var draft = ""
 
@@ -57,6 +60,8 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
         if (isThere) terminal.write(key.toString())
         return isThere
     }
+
+    fun messageBefore(row: Int): Int? = if (isShell) null else shown?.messageBefore(row)
 
     fun link(column: Int, row: Int): String? = shown?.link(column, row)
 

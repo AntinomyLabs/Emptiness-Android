@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
 
@@ -25,4 +26,12 @@ object Sharing {
         val send = Intent(Intent.ACTION_SEND).setType(kind(file)).putExtra(Intent.EXTRA_STREAM, it)
         Intent.createChooser(send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), file.name)
     }
+
+    /** Goes to another app, if there is one for it. */
+    fun start(context: Context, other: Intent?) {
+        runCatching { context.startActivity(other!!) }.onFailure { context.say(R.string.no_app) }
+    }
 }
+
+/** A few words that go away by themselves. */
+fun Context.say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

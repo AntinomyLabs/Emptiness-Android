@@ -41,25 +41,27 @@ A project is a folder. The conversations in it share its files, and each is a pr
 
 On a tablet, or a phone that unfolds, the list stays beside the conversation, and `☰` hides it.
 
-A ring marks what is open, and a dot what is at work. When something is done that you are not looking at, a notification shows the beginning of the answer, and you can reply in it.
+A ring marks what is open, and a dot what is at work. When something is done that you are not looking at, it gets a `✓`, `☰` gets a dot, and with the app out of sight a notification shows the beginning of the answer. You can reply in it.
+
+The top of the screen says which project and which conversation you are in. A long press on the icon of the app begins a new conversation, or opens the command line, in the project you used last.
 
 "Exit" in the menu, or in the notification that stays while something is open, ends everything. Conversations are kept.
 
-Work goes on while you use another app, once you have allowed it under "Permissions" in the menu. Some makers have a second setting for that, with names such as background activity or auto-start. The app notices when the phone has stopped it all the same, tells you for how long, and leads you there.
+Work goes on while you use another app, once you have allowed it under "Permissions" in the settings. Some makers have a second setting for that, with names such as background activity or auto-start. The app notices when the phone has stopped it all the same, tells you for how long, and leads you there.
 
 ### Writing
 
-Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. While the agent works it is a stop button, until you write something. Begin with `/` for the commands: those that fit are listed while you write. In this list and others, tap an entry to go to it, and tap it again to choose it. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
+Write in the field at the bottom, with any keyboard. `↑` sends; without a message it is the Enter key. While the agent works it is a stop button, until you write something. On a keyboard that is connected, Enter sends, and Shift+Enter begins a new line. Begin with `/` for the commands: those that fit are listed while you write. In this list and others, tap an entry to go to it, and tap it again to choose it. The input line of Emptiness itself only shows when there is something in it that is not in the field, such as a message that `/undo` took back. A new message takes its place.
 
 The button beside the field adds pictures and other files to your next message. Tap a picture there to see it whole, and `×` to take something out again. You can also share them, or a text, from another app. They are copied into `images` and `files` in the project, pictures no larger than a model can use. With DeepSeek, `deepseek-flash` can see pictures and `deepseek-v4-pro` cannot. Other files it opens with what it has or installs.
 
 When the agent asks something, the answers are buttons below the conversation, and in the notification if you are not looking. Where there is little room, as above the keyboard, tap them in the conversation itself.
 
-Tap an address to open it, and a picture to see it whole. Tap the name of a file, such as one the agent wrote, to open it in another app or share it. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
+Tap an address to open it, and a picture to see it whole. Tap the name of a file, such as one the agent wrote, to read it here, open it in another app or share it. A long press in the terminal selects text. "Copy the last answer" in the menu copies it as the model wrote it, without the line breaks of the screen.
 
-New output is followed only at the end. Scroll up, and what you read stays where it is until you scroll back, tap `↓` or send something.
+New output is followed only at the end. Scroll up, and what you read stays where it is until you scroll back, tap `↓` or send something. `↑` above that goes to your message before.
 
-The app is light or dark as the phone is. "Appearance" in the menu keeps it at one of the two.
+The app is light or dark as the phone is. "Appearance" in the settings keeps it at one of the two.
 
 ### Files
 
@@ -80,7 +82,7 @@ The model, and you in the command line, can have the phone do a few things:
 | `phone vibrate [MILLISECONDS]` | Vibrate |
 | `phone notify TEXT` | Show a notification |
 | `phone copy TEXT` | Put text on the clipboard |
-| `phone paste` | Read the clipboard, once you have allowed it in the menu |
+| `phone paste` | Read the clipboard, once you have allowed it in the settings |
 | `phone open FILE` or `ADDRESS` | Open a file of the project, or a web page, in another app. While you look at something else, a notification asks first |
 
 ### Servers
@@ -98,9 +100,9 @@ From then on both of you get in. The agent can do there whatever that user can, 
 
 There is no sandbox as on macOS. Android keeps commands inside the app, but within it they can do nearly everything: read the sign-in, the SSH keys and what was said in other conversations, and use the network. The folders of other projects are hidden from them. That prevents mistakes, but it would not stop a program that is made to get around it. Linux has means for such limits, Landlock and user namespaces, but the kernel of Android 15 is built without them.
 
-- They reach the app's own folder and the network, and nothing of other apps. "Files on this phone" under "Permissions" in the menu opens the phone's shared files to them, as `/sdcard`. Without it, Android still shows them the names of the folders there, and lets them save files of their own.
+- They reach the app's own folder and the network, and nothing of other apps. "Files on this phone" under "Permissions" in the settings opens the phone's shared files to them, as `/sdcard`. Without it, Android still shows them the names of the folders there, and lets them save files of their own.
 - `apt-get`, `pip` and the like work as on a computer. Docker, system services and programs for x86 do not.
-- "Reset Debian" in the menu removes everything that was installed. Projects, conversations, the sign-in and SSH keys stay. An update of the app brings a newer Debian only after a reset.
+- "Reset Debian" in the settings removes everything that was installed. Projects, conversations, the sign-in and SSH keys stay. An update of the app brings a newer Debian only after a reset.
 - Uninstalling the app deletes all of it.
 - `/root/environment` can hold [variables](https://github.com/AntinomyLabs/Emptiness#usage) for Emptiness, such as `DEEPSEEK_BASE_URL`, one `NAME=value` a line. They count from the next conversation you open.
 
@@ -119,7 +121,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Split.kt`](app/src/main/java/com/antinomylabs/emptiness/Split.kt) | The conversation and the command line, one above the other. [`Pane.kt`](app/src/main/java/com/antinomylabs/emptiness/Pane.kt) is one of the two |
 | [`InputLine.kt`](app/src/main/java/com/antinomylabs/emptiness/InputLine.kt) | Makes the phone's field and the input line of Emptiness one. [`Field.kt`](app/src/main/java/com/antinomylabs/emptiness/Field.kt) gives it the same look |
 | [`Shown.kt`](app/src/main/java/com/antinomylabs/emptiness/Shown.kt) | Finds lists, questions and addresses on the screen of a terminal |
-| [`PictureView.kt`](app/src/main/java/com/antinomylabs/emptiness/PictureView.kt) | A picture on the whole screen |
+| [`Taps.kt`](app/src/main/java/com/antinomylabs/emptiness/Taps.kt) | What a tap on one of those leads to: [`Reader.kt`](app/src/main/java/com/antinomylabs/emptiness/Reader.kt) shows a text, and [`PictureView.kt`](app/src/main/java/com/antinomylabs/emptiness/PictureView.kt) a picture |
 | [`Answers.kt`](app/src/main/java/com/antinomylabs/emptiness/Answers.kt) | The answers to a question, as buttons |
 | [`ScrollArea.kt`](app/src/main/java/com/antinomylabs/emptiness/ScrollArea.kt) | Scrolling: by pixels, with the phone's own gliding |
 | [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |
@@ -131,7 +133,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Phone.kt`](app/src/main/java/com/antinomylabs/emptiness/Phone.kt) | Answers the command `phone` |
 | [`ProjectsProvider.kt`](app/src/main/java/com/antinomylabs/emptiness/ProjectsProvider.kt) | The projects in the Files app. [`Sharing.kt`](app/src/main/java/com/antinomylabs/emptiness/Sharing.kt) gives single files to other apps |
 | [`SessionService.kt`](app/src/main/java/com/antinomylabs/emptiness/SessionService.kt) | Keeps them running in the background, and notifies |
-| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`Side.kt`](app/src/main/java/com/antinomylabs/emptiness/Side.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt), [`SendButton.kt`](app/src/main/java/com/antinomylabs/emptiness/SendButton.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
+| [`MainActivity.kt`](app/src/main/java/com/antinomylabs/emptiness/MainActivity.kt) | The screen; [`Sidebar.kt`](app/src/main/java/com/antinomylabs/emptiness/Sidebar.kt), [`ListMenu.kt`](app/src/main/java/com/antinomylabs/emptiness/ListMenu.kt), [`Side.kt`](app/src/main/java/com/antinomylabs/emptiness/Side.kt), [`KeyRow.kt`](app/src/main/java/com/antinomylabs/emptiness/KeyRow.kt), [`SendButton.kt`](app/src/main/java/com/antinomylabs/emptiness/SendButton.kt) and [`Attachments.kt`](app/src/main/java/com/antinomylabs/emptiness/Attachments.kt) are parts of it |
 | [`assets`](app/src/main/assets) | What the model is told about the phone, the command `phone`, and a layout of fastfetch for a narrow screen |
 
 Every build takes the newest Emptiness from GitHub, and the version of the app ends with its commit. To build another one, name where it is and its branch:

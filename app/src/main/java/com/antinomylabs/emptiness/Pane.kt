@@ -25,7 +25,12 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
     init {
         val toEnd = view.findViewById<View>(R.id.to_end)
         toEnd.setOnClickListener { scroll.returnToEnd() }
-        scroll.onAway = { toEnd.visibility = if (it) View.VISIBLE else View.GONE }
+        val toMessage = view.findViewById<View>(R.id.to_message)
+        toMessage.setOnClickListener { open?.messageBefore(terminal.topRow)?.let(scroll::goTo) }
+        scroll.onAway = {
+            toEnd.visibility = if (it) View.VISIBLE else View.GONE
+            toMessage.visibility = if (it && open?.isShell == false) View.VISIBLE else View.GONE
+        }
     }
 
     fun show(open: Open) {

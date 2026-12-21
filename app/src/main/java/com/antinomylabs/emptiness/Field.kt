@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.text.TextPaint
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.widget.EditText
 import kotlin.math.ceil
 
@@ -16,6 +17,19 @@ class Field(context: Context, attributes: AttributeSet?) : EditText(context, att
 
     init {
         useTextSize(usual)
+    }
+
+    /**
+     * Enter on a keyboard that is connected, where Shift begins a new line. The one on the screen begins a new line by
+     * itself, and has the button beside the field.
+     */
+    var onEnter: () -> Unit = {}
+
+    override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
+        val sends = code == KeyEvent.KEYCODE_ENTER && !event.isShiftPressed && event.device?.isVirtual == false
+        if (!sends) return super.onKeyDown(code, event)
+        if (event.repeatCount == 0) onEnter()
+        return true
     }
 
     /** As large as the text in the terminal, in pixels, for as long as one can write well with that. */

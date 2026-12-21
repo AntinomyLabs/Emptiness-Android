@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On the corner of the button for the list: something there waits for the person. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="12dp" android:height="12dp" android:end="14dp" android:gravity="top|end" android:top="12dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/ink" />
+            <stroke android:width="2dp" android:color="@color/paper" />
+        </shape>
+    </item>
+</layer-list>

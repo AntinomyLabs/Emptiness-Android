@@ -27,6 +27,7 @@ relies Open.kt 'EnableFocusChange' # it wants to know whether somebody looks
 relies Open.kt '?25l' # no cursor while it draws
 relies Shown.kt 'format!("↑↓ move ' # the row below a list
 relies Shown.kt 'format!("■ {}", question.title' # the first row of a question
+relies Shown.kt '"■ YOU"' # the first row of a message
 relies Shown.kt 'format!("({}) {label}", key.to_ascii_uppercase())' # an answer, and the key for it
 relies MainActivity.kt 'self.cancel.cancel()' # Esc stops the work
 relies Projects.kt 'join("sessions")'

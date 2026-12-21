@@ -53,11 +53,18 @@ class Projects(context: Context, home: File) {
     /** All of them, the last used one first. */
     fun conversations(): List<Conversation> = sessions.listFiles().orEmpty().mapNotNull { folder ->
         val used = transcript(folder.name).lastModified().takeIf { it > 0 } ?: return@mapNotNull null
-        val about = runCatching { JSONObject(File(folder, ".state/meta.json").readText()) }.getOrNull()
+        val about = about(folder.name)
         val path = about?.optString("cwd")?.takeIf { it.startsWith(WORK) } ?: return@mapNotNull null
-        val name = name(folder.name).takeIf { it.exists() }?.readText() ?: about.optString("title")
-        Conversation(folder.name, path.removePrefix(WORK).substringBefore('/'), name, used)
+        Conversation(folder.name, path.removePrefix(WORK).substringBefore('/'), title(folder.name, about), used)
     }.sortedByDescending { it.used }
+
+    /** What the person calls a conversation, or its first words. Empty when nothing was said yet. */
+    fun title(id: String): String = title(id, about(id))
+
+    private fun title(id: String, about: JSONObject?) =
+        name(id).takeIf { it.exists() }?.readText() ?: about?.optString("title").orEmpty()
+
+    private fun about(id: String) = runCatching { JSONObject(File(sessions, "$id/.state/meta.json").readText()) }.getOrNull()
 
     /** Gives it a name of the person's. Without one, it is called by its first words again. */
     fun rename(conversation: Conversation, name: String) {
