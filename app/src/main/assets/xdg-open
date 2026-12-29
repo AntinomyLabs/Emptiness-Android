@@ -1,0 +1,3 @@
+#!/bin/sh
+# Opens a page or a file, as on a desktop. Here the phone does that. Emptiness signs in with ChatGPT this way.
+exec phone open "$@"

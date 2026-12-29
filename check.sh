@@ -19,6 +19,8 @@ relies InputLine.kt 'PROMPT: &str = "› "'
 relies InputLine.kt '"Describe a task '
 relies InputLine.kt '"Add a message '
 relies InputLine.kt '"Paste it here, then press enter"' # it asks for a key
+relies InputLine.kt '"Waiting for your browser, or ' # it has opened a page to sign in
+relies InputLine.kt '"   (TAB)"' # the key that takes its guess
 relies Open.kt 'images::dropped(text)' # a path that is pasted becomes a picture
 relies Open.kt "(_, Some(_)) => '●'" # the title while it works
 relies Open.kt "(Some(_), _) => '?'"
@@ -27,10 +29,14 @@ relies Open.kt 'EnableFocusChange' # it wants to know whether somebody looks
 relies Open.kt '?25l' # no cursor while it draws
 relies Shown.kt 'format!("↑↓ move ' # the row below a list
 relies Shown.kt 'format!("■ {}", question.title' # the first row of a question
-relies Shown.kt '"■ YOU"' # the first row of a message
-relies InputLine.kt 'self.input.set("/btw ")' # a command that wants the rest
+relies Shown.kt 'BAR: &str = "▎"' # beside a message
+relies Shown.kt 'format!("({number:02})")' # alone in its first row
+relies Shown.kt 'color_prompt(&mut input, if self.focused { Ink::Lotus }' # where the keys go to the talk on the side
+relies Shown.kt '" (ESC) CLOSE "' # rows that name a key
+relies Shown.kt '"(↑) EDIT"'
+relies Shown.kt 'Line::of(format!("  {}", group.to_uppercase()), Ink::Azure)' # a heading in a list
 relies Shown.kt 'format!("({}) {label}", key.to_ascii_uppercase())' # an answer, and the key for it
-relies MainActivity.kt 'self.cancel.cancel()' # Esc stops the work
+relies MainActivity.kt 'self.agent.cancel.cancel()' # Esc stops the work
 relies Projects.kt 'join("sessions")'
 relies Projects.kt 'join("trace")'
 relies Projects.kt '"transcript.json"'
@@ -38,21 +44,23 @@ relies Projects.kt 'if i == 0 { b"\n" } else { b",\n" }' # a line for each messa
 relies Projects.kt '.state/meta.json'
 relies Projects.kt 'join("auth.json")'
 relies SessionService.kt 'write_all(b"\x07")' # it rings when it is done
-relies MainActivity.kt '"/login" => match find_provider(host, rest)' # a provider can follow the command
+relies MainActivity.kt '"/login" => log_in(ui, host, rest)' # a provider can follow the command
 relies Debian.kt '"EMPTINESS_THEME"'
 relies Debian.kt '"EMPTINESS_MOTION"'
+relies Debian.kt '"/usr/bin/xdg-open"' # what opens a page, and whether it tries
+relies Debian.kt '["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|v| var_os(v).is_some())'
 relies Debian.kt 'files.git'
 relies Look.kt '"COLORTERM"'
 
 # The dark theme: greys, and the numbers of the other colours.
 relies Look.kt 'paper: (0x08, 0x09, 0x0a)'
 relies Look.kt 'ink: (0xeb, 0xec, 0xec)'
-relies Look.kt 'mute: (0x8f, 0x92, 0x94)'
-relies Look.kt 'dim: (0x55, 0x58, 0x5a)'
-relies Look.kt 'rule: (0x2e, 0x2f, 0x31)'
+relies Look.kt 'mute: (0xb6, 0xba, 0xbd)'
+relies Look.kt 'dim: (0x8d, 0x92, 0x96)'
+relies Look.kt 'rule: (0x3c, 0x3e, 0x41)'
 relies Look.kt 'block: 32'
-for color in 'keyword: 110' 'literal: 180' 'added: 114' 'removed: 174' 'added_ground: 22' 'removed_ground: 52' \
-    'caution: 221' 'danger: 203'; do
+for color in 'azure: 111' 'ochre: 215' 'jade: 79' 'lotus: 183' 'added: 114' 'removed: 210' 'added_ground: 22' \
+    'removed_ground: 52' 'caution: 221' 'danger: 203'; do
     printf '%s\n' "$code" | grep -E " ${color%: *}: \(\(.*\), ${color#*: }\)" > /dev/null || relies Look.kt "$color"
 done
 

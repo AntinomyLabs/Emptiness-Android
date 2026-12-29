@@ -130,7 +130,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             registerForContextMenu(pane.terminal)
         }
         useTextSize(settings.getFloat(TEXT_SIZE, resources.getDimension(R.dimen.text)))
-        val clean = Runnable { upper.open?.cleanOpening() }
+        val clean = Runnable { if (upper.open?.cleanOpening() == true) upper.scroll.toEnd() }
         upper.terminal.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
             view.removeCallbacks(clean)
             if (bottom - top != oldBottom - oldTop) view.postDelayed(clean, ANSWER_MS)
@@ -432,12 +432,13 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private fun showState() {
         val open = active.open ?: return
         // Without the button, one would have to know the command.
-        val needsSignIn = !open.isShell && !open.isStarting && !open.asks && service?.projects?.isSignedIn == false
+        val needsSignIn = !open.isShell && !open.isStarting && !open.asks && !line.isAside && service?.projects?.isSignedIn == false
         signIn.visibility = if (needsSignIn) View.VISIBLE else View.GONE
         answers.show(upper.open)
         val hasNothing = message.text.isBlank() && attachments.isEmpty
-        // The line is not covered while a list is open, and that needs the Enter key.
-        send.show(canSend = !attachments.isBusy && !open.isStarting, canStop = open.works && hasNothing && line.isCovered)
+        // The line is not covered while a list is open, and that needs the Enter key. In the talk on the side, Esc closes that.
+        val canStop = open.works && hasNothing && line.isCovered && !line.isAside
+        send.show(canSend = !attachments.isBusy && !open.isStarting, canStop)
     }
 
     private fun chooseProvider(button: View) = Popup(this).apply {

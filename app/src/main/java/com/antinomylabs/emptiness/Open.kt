@@ -69,8 +69,11 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     /** A list is open, such as that of the models. Its keys are those of the input line, which is not there meanwhile. */
     val lists get() = !isShell && shown?.hasList == true
 
+    /** What is written goes into the talk on the side. */
+    val isAside get() = !isShell && shown?.isAside == true
+
     /** Nothing else is in the place of the line. */
-    val takesCommands get() = !isShell && !isStarting && !asks && !lists
+    val takesCommands get() = !isShell && !isStarting && !asks && !lists && !isAside
 
     /** Answers the question with this text, if it is still there. */
     fun answer(question: String, key: Char): Boolean {
@@ -88,6 +91,8 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     fun picture(column: Int, row: Int): String? = if (isShell) null else shown?.picture(column, row)
 
     fun stepsTo(row: Int): Int? = if (isShell) null else shown?.stepsTo(row)
+
+    fun key(row: Int): String? = if (isShell) null else shown?.key(row)
 
     /** Writes into the line. What that held, such as a message that `/undo` took back, makes place. */
     fun write(words: String) {
@@ -121,17 +126,27 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     private val later = Handler(Looper.getMainLooper())
 
     /**
-     * When the window becomes lower, parts of the first picture of Emptiness stay behind. It is drawn anew then, but only
-     * while nothing has followed it: this empties the window.
+     * When the window changes its height, parts of the first picture of Emptiness stay behind, in the window and above it.
+     * Says whether something was taken away above it.
      */
-    fun cleanOpening() {
+    fun cleanOpening(): Boolean {
         val emulator = terminal.emulator
-        if (isShell || emulator == null || emulator.cursorRow < 2) return
-        val above = emulator.run { screen.getSelectedText(0, 0, mColumns, cursorRow - 2) }.lines()
-        val title = above.indexOfLast { "Emptiness v" in it }
+        if (isShell || emulator == null || emulator.cursorRow < 2) return false
+        val screen = emulator.screen
+        val shown = screen.getSelectedText(0, 0, emulator.mColumns, emulator.cursorRow - 2).lines()
+        val title = shown.indexOfLast { "Emptiness v" in it }
         // Whatever follows begins in the first column. The rest of an input line may have stayed behind, too.
-        val isLast = above.drop(title + 1).all { it.isBlank() || it.startsWith("  ") || it.startsWith(InputLine.PROMPT) }
-        if (title >= 0 && isLast) terminal.write("\u000c")
+        val isLast = shown.drop(title + 1).all { it.isBlank() || it.startsWith("  ") || it.startsWith(InputLine.PROMPT) }
+        if (title < 0 || !isLast) return false
+        // This empties the window, and the picture is drawn anew. After a sign-in that was stopped there is none, and the
+        // text would not come back.
+        if (shown.take(title).any { row -> row.any(DOTS::contains) }) terminal.write("\u000c")
+        val above = -screen.activeTranscriptRows until 0
+        val isPicture = !above.isEmpty() && above.all { row ->
+            screen.getSelectedText(0, row, emulator.mColumns, row).all { it == ' ' || it in DOTS }
+        }
+        if (isPicture) screen.clearTranscript()
+        return isPicture
     }
 
     /** Whether a program runs in here. */
@@ -168,6 +183,7 @@ class Open(val project: String, val isShell: Boolean, start: Start, folder: File
     private companion object {
         const val SCROLLBACK = 5_000
         val PUSHES_MS = longArrayOf(50, 150, 400, 1000, 2000)
+        val DOTS = '\u2800'..'\u28ff'
         val LOCK = Regex("""/sessions/([^/]+)/\.state/lock$""")
     }
 }

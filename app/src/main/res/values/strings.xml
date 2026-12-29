@@ -2,6 +2,7 @@
 <resources>
     <string name="name" translatable="false">Emptiness</string>
     <string name="message">Message, or / for commands</string>
+    <string name="aside">On the side: the work goes on</string>
     <string name="send">Send</string>
     <string name="menu">Menu</string>
     <string name="ended">It has ended. Send to start again</string>
@@ -71,6 +72,7 @@
     <string name="not_sent">This was not sent: %s</string>
     <string name="sign_in">Sign in</string>
     <string name="key">Paste the key here, then send</string>
+    <string name="address">The page opens in your browser</string>
     <string name="quote">Ask about it</string>
     <string name="whole">Full screen</string>
     <string name="half">Split screen</string>

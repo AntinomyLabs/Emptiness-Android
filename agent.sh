@@ -12,12 +12,13 @@ git -C parts/agent fetch --quiet --depth 1 "$from" "${2:-main}"
 git -C parts/agent checkout --quiet --force --detach FETCH_HEAD
 ./check.sh parts/agent
 
-# Those one can sign in to, each by its command and by its name, for the list in the app.
+# Those one can sign in to, each by its command and by its name, for the list in the app. A server of one's own is only
+# there for whoever has named it.
 mkdir -p parts/assets
 core=parts/agent/crates/core/src
-awk -F '"' '/^const ID: &str = / { id = $2 } /fn name\(&self\)/ { getline; print id, $2 }' \
+awk -F '"' '/^const ID: &str = / { id = $2 } /fn name\(&self\)/ { getline; if (id != "server") print id, $2 }' \
     $core/provider/*.rs > parts/assets/providers
-[ "$(grep -c '^[a-z][a-z0-9-]* .' parts/assets/providers)" = "$(sed -n '/^pub fn all()/,/^}/p' $core/provider.rs | grep -c Arc::new)" ] || {
+[ "$(grep -c '^[a-z][a-z0-9-]* .' parts/assets/providers)" = "$(sed -n '/^pub fn all()/,/];/p' $core/provider.rs | grep -c Arc::new)" ] || {
     echo "agent.sh no longer finds the providers in $core/provider" >&2
     exit 1
 }

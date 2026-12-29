@@ -31,8 +31,24 @@ class Shown(private val emulator: TerminalEmulator) {
     private fun isChosen(row: Int) = listOf(0, emulator.mColumns - 1)
         .all { TextStyle.decodeBackColor(screen.getStyleAt(row, it)) != TextStyle.COLOR_INDEX_BACKGROUND }
 
+    /** The provider above its models. */
+    private fun isHeading(row: Int) = color(TITLE.length, row) == AZURE
+
+    private fun color(column: Int, row: Int) = TextStyle.decodeForeColor(screen.getStyleAt(row, column))
+
     /** How far below the chosen entry of a list this row is, when it is an entry too. */
-    fun stepsTo(row: Int): Int? = list.takeIf { row in it }?.firstOrNull(::isChosen)?.let { row - it }
+    fun stepsTo(row: Int): Int? {
+        if (row !in list) return null
+        val entries = list.filterNot(::isHeading)
+        val chosen = entries.indexOfFirst(::isChosen)
+        return if (row in entries && chosen >= 0) entries.indexOf(row) - chosen else null
+    }
+
+    /** The cursor is in the talk on the side, which `/btw` opens below the conversation. */
+    val isAside get() = text(emulator.cursorRow).startsWith(InputLine.PROMPT) && color(0, emulator.cursorRow) == LOTUS
+
+    /** What a key writes that a row names for what it offers, such as to close it. */
+    fun key(row: Int): String? = text(row).let { row -> KEYS_NAMED.firstOrNull { (hint, _) -> hint.matches(row) }?.second }
 
     fun question(): Question? {
         val answers = list.mapNotNull { ANSWER.matchEntire(text(it)) }
@@ -44,7 +60,7 @@ class Shown(private val emulator: TerminalEmulator) {
 
     /** The last message of the person that begins before this row, or else the beginning. */
     fun messageBefore(row: Int): Int =
-        (minOf(row, emulator.mRows) - 1 downTo rows.first).firstOrNull { text(it).startsWith(MESSAGE) } ?: rows.first
+        (minOf(row, emulator.mRows) - 1 downTo rows.first).firstOrNull { MESSAGE.matches(text(it)) } ?: rows.first
 
     /**
      * The name of a picture at this place: 2 in `[Image 2]`. Below that name Emptiness draws the picture in points, and
@@ -97,15 +113,21 @@ class Shown(private val emulator: TerminalEmulator) {
         return joined.toString() to tapped
     }
 
-    /** A row is full, or one short when the next begins with a letter that takes two columns, as Chinese ones do. */
+    /**
+     * A row is full, or nearly: Emptiness keeps two columns free, and a Chinese letter may find room for only half of it.
+     * Such a row ends where a space was, except beside a Chinese letter, and in a word that has the whole row for itself.
+     */
     private fun goesOn(row: Int): Boolean {
-        val next = text(row + 1)
-        if (next.isBlank()) return false
-        val width = text(row).columns
-        return width == emulator.mColumns || width == emulator.mColumns - 1 && startsWide(next)
+        val text = text(row)
+        val next = text(row + 1).trimStart()
+        val free = emulator.mColumns - text.columns
+        if (next.isEmpty() || free > 3) return false
+        return free == 0 || isWide(text.codePointBefore(text.length)) || startsWide(next) || text.trimStart().lastIndexOf(' ') <= LONGEST_MARK
     }
 
-    private fun startsWide(text: String) = text.isNotEmpty() && WcWidth.width(text.codePointAt(0)) == 2
+    private fun startsWide(text: String) = text.isNotEmpty() && isWide(text.codePointAt(0))
+
+    private fun isWide(letter: Int) = WcWidth.width(letter) == 2
 
     /** Without what belongs to the sentence around it. */
     private fun withoutEnd(link: String): String {
@@ -117,10 +139,22 @@ class Shown(private val emulator: TerminalEmulator) {
     private companion object {
         const val KEYS = "  ↑↓ move"
         const val TITLE = "■ "
-        const val MESSAGE = "■ YOU"
         const val LONGEST_LINK = 12
         const val LONGEST_LIST = 30
         const val LONGEST_PICTURE = 16
+        const val LONGEST_MARK = 3 // before an entry of a list, as in `10. `
+
+        /** The numbers of two colours, see Look. */
+        const val AZURE = 111
+        const val LOTUS = 183
+
+        /** The first row of a message has only its number. */
+        val MESSAGE = Regex("▎ +\\(\\d+\\) *")
+        val KEYS_NAMED = listOf(
+            Regex("── BY THE WAY .*\\(ESC\\) CLOSE ──") to "\u001b",
+            Regex("↳ NEXT {2}.*\\(↑\\) EDIT") to "\u001b[A",
+            InputLine.GUESS to "\t",
+        )
         val ANSWER = Regex("""  \(([A-Z0-9])\) (.+)""")
         val PICTURE = Regex("""\[Image ([^\]]+)]""")
         val PATHS = listOf(Regex("""[\p{L}\p{N}._~/+\-@%]+"""), Regex("""[A-Za-z0-9._~/+\-@%]+"""))

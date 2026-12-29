@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Those of the theme in crates/tui/src/theme.rs, except for `dim`, which would be too faint for the small letters of a phone. -->
+<!-- Those of the theme in crates/tui/src/theme.rs. -->
 <resources>
     <color name="paper">#FFFFFF</color>
     <color name="ink">#08090A</color>
-    <color name="mute">#66696B</color>
-    <color name="dim">#737678</color>
+    <color name="mute">#4C5054</color>
+    <color name="dim">#696E72</color>
     <color name="rule">#D4D5D6</color>
     <color name="block">#ECECEC</color>
-    <color name="keyword">#3356A8</color>
-    <color name="literal">#8F5A0C</color>
+    <color name="azure">#1F50BE</color>
+    <color name="ochre">#925200</color>
+    <color name="jade">#006E4A</color>
+    <color name="lotus">#733AA8</color>
     <color name="added">#1A7F37</color>
     <color name="removed">#C42B32</color>
     <color name="added_ground">#DDF7E3</color>

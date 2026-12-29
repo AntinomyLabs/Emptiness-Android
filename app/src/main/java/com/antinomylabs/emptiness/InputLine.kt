@@ -34,11 +34,12 @@ class InputLine(
     /** Emptiness is about to complete the command. */
     private var completes = false
 
-    /** A command was sent. Emptiness leaves it in the line when it wants the rest, as the question after `/btw`. */
-    private var sent = false
+    /** What the field says when Emptiness asks for a key, or for the page where a sign-in has ended. */
+    private var secret: Int? = null
+    val isSecret get() = secret != null
 
-    /** Emptiness asks for a key. */
-    var isSecret = false
+    /** What is written goes into the talk on the side. */
+    var isAside = false
         private set
     private val usualType = field.inputType
 
@@ -53,7 +54,6 @@ class InputLine(
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(text: Editable?) {
-                if (!text.isNullOrEmpty()) sent = false
                 copy()
                 onWrite()
             }
@@ -73,8 +73,9 @@ class InputLine(
         }
         copied = ""
         open = other
+        isAside = false
         field.setHint(if (other.isShell) R.string.command else R.string.message)
-        hide(asksForKey())
+        look()
         if (field.text.isNotEmpty() && other.draft.isNotEmpty()) field.append("\n")
         field.append(other.draft)
         other.draft = ""
@@ -94,11 +95,8 @@ class InputLine(
         // A command is there already, and perhaps the person has chosen another one from the list.
         if (!isCommand && (text.isNotEmpty() || files.isNotEmpty())) open.write(text)
         open.send(files)
-        // With a space at its end, it could not be told from what is still there.
-        val wasCommand = isCommand && !copied.endsWith(' ')
         copied = ""
         field.text.clear()
-        sent = wasCommand
     }
 
     /** After Tab. What Emptiness makes of the command then has to be in the field too. */
@@ -108,9 +106,9 @@ class InputLine(
 
     fun onOutput() {
         if (open !== above) return
-        hide(asksForKey())
-        val line = line() ?: return
-        if (line == copied || !line.startsWith("/") || !completes && !(sent && line.endsWith(' '))) return
+        look()
+        val line = if (completes) line(text()) else null
+        if (line == null || line == copied || !line.startsWith("/")) return
         completes = false
         copied = line
         field.setText(line)
@@ -134,17 +132,26 @@ class InputLine(
         copied = wanted
     }
 
-    private fun asksForKey() = open === above && text()?.startsWith(KEY) == true
+    /** What the line is for now. */
+    private fun look() {
+        if (open !== above) return
+        val text = text()
+        hide(SECRETS.entries.find { (begins, _) -> text?.startsWith(begins) == true }?.value)
+        val aside = above?.isAside == true
+        if (aside == isAside) return
+        isAside = aside
+        if (!isSecret) field.setHint(if (aside) R.string.aside else R.string.message)
+    }
 
     /** Shows points in the place of a key, and tells the keyboard that this is nothing to learn from. */
-    private fun hide(secret: Boolean) {
-        if (secret == isSecret) return
+    private fun hide(wanted: Int?) {
+        if (wanted == secret) return
         // Or a key that was not sent would be there to read, as a message.
         if (isSecret) field.text.clear()
-        isSecret = secret
-        field.transformationMethod = if (secret) PasswordTransformationMethod.getInstance() else null
-        field.setRawInputType(if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else usualType)
-        field.setHint(if (secret) R.string.key else R.string.message)
+        secret = wanted
+        field.transformationMethod = if (isSecret) PasswordTransformationMethod.getInstance() else null
+        field.setRawInputType(if (isSecret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else usualType)
+        field.setHint(wanted ?: R.string.message)
         field.context.getSystemService(InputMethodManager::class.java).restartInput(field)
     }
 
@@ -156,8 +163,8 @@ class InputLine(
     }
 
     /** What is in the line, up to the cursor. Empty when Emptiness only says there what could be. */
-    private fun line(): String? {
-        val text = text() ?: return null
+    private fun line(text: String?): String? {
+        if (text == null) return null
         if (EMPTY.any(text::startsWith)) return ""
         val width = above!!.terminal.emulator.cursorCol - PROMPT.length
         return text.take(text.letterAt(width)) + " ".repeat(max(0, width - text.columns))
@@ -174,12 +181,16 @@ class InputLine(
     /** Before every picture, because the line moves with whatever is above it. */
     private fun place() {
         if (above?.isDrawing == true || terminal.mEmulator == null) return
-        val line = line()
+        val text = text()
+        val line = line(text)
         val copied = if (open === above) copied else ""
         isCovered = line != null && (line.isEmpty() && copied.isEmpty() || line == copied)
         // While Emptiness asks something, the cursor is at the answers, and the line below them can not be written in.
         val row = if (isCovered) terminal.mEmulator.cursorRow else rowBelowQuestion()
-        cover.visibility = if (row != null) View.VISIBLE else View.INVISIBLE
+        val isGuess = field.text.isEmpty() && text != null && GUESS.matches(PROMPT + text)
+        // Or the cursor would stand on its first letter.
+        terminal.mEmulator.run { setCursorBlinkingEnabled(isGuess); setCursorBlinkState(!isGuess) }
+        cover.visibility = if (row != null && !isGuess) View.VISIBLE else View.INVISIBLE
         if (row == null) return
         cover.translationY = scroll.above + (row - terminal.topRow) * scroll.line + terminal.translationY
         cover.clipBounds = Rect(0, 0, cover.width, scroll.line)
@@ -192,7 +203,10 @@ class InputLine(
          */
         val CLEAR = "\u0005" + "\u0015\u007f".repeat(300)
         const val PROMPT = "› "
-        private const val KEY = "Paste it here"
-        private val EMPTY = listOf("Describe a task", "Add a message", KEY)
+
+        /** What the person may want to say next, as Emptiness guesses. A tap takes it, and then the button sends it. */
+        val GUESS = Regex("› .* {3}\\(TAB\\)")
+        private val SECRETS = mapOf("Paste it here" to R.string.key, "Waiting for your browser" to R.string.address)
+        private val EMPTY = listOf("Describe a task", "Add a message") + SECRETS.keys
     }
 }

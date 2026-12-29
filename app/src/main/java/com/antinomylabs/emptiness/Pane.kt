@@ -85,12 +85,15 @@ class Pane(val view: View, private val onShown: () -> Unit = {}) {
     var onEnter: () -> Unit = {}
 
     /**
-     * A tap in a list goes to that entry, and one on the chosen entry takes it. A tap on an address opens the page, and one
-     * on a picture shows it whole. One on the path of a file offers to open it in another app.
+     * A tap in a list goes to that entry, and one on the chosen entry takes it. One on a row that names a key for what it
+     * offers presses that. A tap on an address opens the page, and one on a picture shows it whole. One on the path of a
+     * file offers to open it in another app.
      */
     fun take(tap: MotionEvent): Boolean {
         val (column, row) = terminal.getColumnAndRow(tap, true)
         val steps = open?.stepsTo(row)
+        val key = if (steps == null) open?.key(row) else null
+        if (key != null) return true.also { open?.terminal?.write(key) }
         val link = if (steps == null) open?.link(column, row) else null
         val picture = if (steps == null && link == null) open?.picture(column, row) else null
         val file = if (steps == null && link == null && picture == null) open?.let { findFile(it, it.paths(column, row)) } else null

@@ -99,6 +99,7 @@ class Debian(private val context: Context) {
         runCatching {
             link("$programs/libtalloc.so", File(libraries, "libtalloc.so.2")) // the name proot looks for
             give("phone", File(system, "usr/local/bin/phone")).setExecutable(true)
+            give("xdg-open", File(system, "usr/bin/xdg-open")).setExecutable(true)
             val narrow = File(system, "etc/fastfetch/config.jsonc")
             if (!narrow.exists()) give("fastfetch.jsonc", narrow)
             // Here Emptiness keeps files for /undo, with no settings but those in the store itself.
@@ -133,6 +134,7 @@ class Debian(private val context: Context) {
             "EMPTINESS_THEME=dark", // even where it is light, see Look
             "EMPTINESS_MOTION=" + if (mayMove()) "on" else "off",
             "EMPTINESS_PHONE=$phone",
+            "WAYLAND_DISPLAY=", // Emptiness opens pages only where there is a screen. For other programs, empty is none
             "OMP_NUM_THREADS=4", // what nproc says, and with it how much is built at a time
         )
         val arguments = listOf("proot", "--kill-on-exit", "--link2symlink", "--root-id", "--rootfs=$system", "--cwd=$folder") +
