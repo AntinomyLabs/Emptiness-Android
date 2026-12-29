@@ -28,7 +28,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Enough to install it by hand. An app for others needs a key that is kept.
+            // Enough to install it by hand. For others, sign.sh signs it with a key that is kept.
             signingConfig = signingConfigs["debug"]
         }
     }
