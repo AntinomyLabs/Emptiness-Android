@@ -66,6 +66,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
     private val font by lazy { resources.getFont(R.font.mono) }
     private var visible = false
 
+    private val updates by lazy { Updates(this, ::showUpdate) }
+
     /** What led here, and has not been shown yet: a notification, the icon of the app, or another app. */
     private var wish: Intent? = null
 
@@ -232,6 +234,8 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         listOf(upper, lower).forEach { it.scroll.onOutput() }
         if (service != null) catchUp()
         tellStopped()
+        showUpdate()
+        updates.lookDaily()
     }
 
     /** What nobody has seen: something ended, or is to be shown now. */
@@ -494,6 +498,10 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         val service = service ?: return
         val open = active.open ?: return
         Popup(this).apply {
+            updates.newer?.let { version ->
+                add(getString(R.string.update_to, version)) { updates.offer() }
+                addLine()
+            }
             // Without the line breaks of the narrow screen, and as the model wrote it.
             if (open.takesCommands) add(R.string.copy_answer) { open.terminal.write(InputLine.CLEAR + "/copy\r") }
             add(R.string.copy_all) {
@@ -518,6 +526,7 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
             }
             add(R.string.may_paste, service.phone.mayPaste) { service.phone.mayPaste = !service.phone.mayPaste }
             add(R.string.permissions) { startActivity(Intent(this@MainActivity, Permissions::class.java)) }
+            add(R.string.look_for_update) { updates.lookNow() }
             addLine()
             add(R.string.reset) { askToReset() }
         }.show(anchor)
@@ -630,6 +639,15 @@ class MainActivity : Activity(), ServiceConnection, SessionService.Viewer, Sideb
         findViewById<View>(R.id.open_sidebar).run {
             foreground = if (hasNews) getDrawable(R.drawable.news) else null
             contentDescription = getString(if (hasNews) R.string.conversations_news else R.string.conversations)
+        }
+    }
+
+    /** There is a newer version of the app, which the menu leads to. */
+    private fun showUpdate() {
+        val isNews = updates.isNews
+        findViewById<View>(R.id.menu).run {
+            foreground = if (isNews) getDrawable(R.drawable.news) else null
+            contentDescription = getString(if (isNews) R.string.menu_news else R.string.menu)
         }
     }
 

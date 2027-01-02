@@ -19,7 +19,7 @@ You need a phone with Android 11 or newer and a 64-bit ARM processor, as nearly 
 2. The app asks for what it needs, above all to go on in the background.
 3. Tap "Sign in" and choose a provider: an API key, or your ChatGPT account with a paid plan, for which your browser opens.
 
-To update, install a newer one over it. Everything in the app stays.
+Once a day, when you open it, the app asks GitHub whether there is a newer version. A dot on the menu button then tells you, and the menu leads to the download. Install it over the one you have: everything in the app stays. To look at once, tap "Check for updates" in the settings.
 
 To build it yourself, see [Development](#development).
 
@@ -141,6 +141,7 @@ Android lets an app run only the programs it was installed with. [proot](https:/
 | [`Look.kt`](app/src/main/java/com/antinomylabs/emptiness/Look.kt) | Light or dark, and the colours of the terminal |
 | [`TerminalPaint.kt`](app/src/main/java/com/antinomylabs/emptiness/TerminalPaint.kt) | Draws the letters of the terminal, real bold ones too. [`font.py`](font.py) makes the font |
 | [`Popup.kt`](app/src/main/java/com/antinomylabs/emptiness/Popup.kt) | The menus |
+| [`Updates.kt`](app/src/main/java/com/antinomylabs/emptiness/Updates.kt) | Asks GitHub for a newer version of the app |
 | [`Notices.kt`](app/src/main/java/com/antinomylabs/emptiness/Notices.kt) | The notifications |
 | [`Permissions.kt`](app/src/main/java/com/antinomylabs/emptiness/Permissions.kt) | What the person can allow, and how to ask for it |
 | [`Awake.kt`](app/src/main/java/com/antinomylabs/emptiness/Awake.kt) | Keeps the phone awake for work. [`Clock.kt`](app/src/main/java/com/antinomylabs/emptiness/Clock.kt) notices when it has stopped the app |

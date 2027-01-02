@@ -109,4 +109,13 @@
     <string name="broke_off">它没做完就停了。打开这个会话可以接着做。</string>
     <string name="not_attached">图片没能保存，手机存储可能满了。</string>
     <string name="not_shared">这个内容读不了</string>
+    <string name="menu_news">菜单，有新版本</string>
+    <string name="update_to">更新到 %1$s</string>
+    <string name="update_title">有新版本 %1$s</string>
+    <string name="update_text">现在用的是 %1$s。新版约 100 MB，会在浏览器里下载。下载完点开它，就会覆盖安装。\n\n安装时正在运行的任务会中断。项目、会话和登录信息会保留。</string>
+    <string name="what_is_new">更新内容</string>
+    <string name="download">下载</string>
+    <string name="look_for_update">检查更新</string>
+    <string name="is_newest">%1$s 已是最新版本</string>
+    <string name="not_reached">连不上 GitHub</string>
 </resources>

@@ -45,4 +45,6 @@ object Sharing {
 }
 
 /** A few words that go away by themselves. */
-fun Context.say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+fun Context.say(text: Int) = say(getString(text))
+
+fun Context.say(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

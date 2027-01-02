@@ -111,4 +111,13 @@
     <string name="broke_off">It has stopped before it was done. Open the conversation to go on.</string>
     <string name="not_attached">The picture could not be saved. The phone may be full.</string>
     <string name="not_shared">This cannot be read here</string>
+    <string name="menu_news">Menu. There is a newer version</string>
+    <string name="update_to">Update to %1$s</string>
+    <string name="update_title">Emptiness %1$s is there</string>
+    <string name="update_text">You have %1$s. Your browser downloads the new one, about 100 MB. Open it there, and Android installs it over this one.\n\nThat ends what is running. Your projects, conversations and sign-in stay.</string>
+    <string name="what_is_new">What is new</string>
+    <string name="download">Download</string>
+    <string name="look_for_update">Check for updates</string>
+    <string name="is_newest">%1$s is the newest version</string>
+    <string name="not_reached">GitHub could not be reached</string>
 </resources>
