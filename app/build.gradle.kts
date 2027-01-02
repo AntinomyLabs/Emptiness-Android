@@ -13,8 +13,8 @@ android {
         applicationId = "com.antinomylabs.emptiness"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0+" + parts.resolve("agent-commit").readText().trim() // which Emptiness is in it
+        versionCode = 2
+        versionName = "0.1.1+" + parts.resolve("agent-commit").readText().trim() // which Emptiness is in it
         ndk { abiFilters += "arm64-v8a" }
     }
 
